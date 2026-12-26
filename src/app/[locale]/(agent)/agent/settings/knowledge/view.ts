@@ -1,5 +1,5 @@
 import { isLocale } from '@/i18n/locales';
-import { KB_LIST_QUERY_MAX } from '@/modules/hdk/api/constants';
+import { KB_CURSOR_PATTERN, KB_LIST_QUERY_MAX } from '@/modules/hdk/api/constants';
 
 export type Query = Record<string, string | string[] | undefined>;
 const PER_PAGE = 10;
@@ -12,7 +12,7 @@ export function directoryQuery(raw: Query, states: readonly string[], spaces: st
   const lang = get('lang');
   const locale = isLocale(lang) ? lang : '';
   const verify = get('verify') === '1';
-  const after = /^\d{1,20}\.\d{1,12}$/.test(get('after')) ? get('after') : '';
+  const after = KB_CURSOR_PATTERN.test(get('after')) ? get('after') : '';
   const page = /^[1-9]\d?$/.test(get('page')) ? Number(get('page')) : 1;
   const input = {
     type: 'solution', ...(q && { q }), ...(state && { state }), ...(space && { spaceCode: space }),

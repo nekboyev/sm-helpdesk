@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { KB_CURSOR_PATTERN } from '@/modules/hdk/api/constants';
 import { directoryQuery, directoryHref, phraseStats, resultPage } from '@/app/[locale]/(agent)/agent/settings/knowledge/view';
 
 const filters = { q: '  #1004  ', state: 'changes', lang: 'uz', space: 'help', verify: '1', after: '1234.43', page: '2' };
@@ -23,6 +24,13 @@ test('повторные параметры и недоступные прост
   const pages = [1, 2, 3].map(page => resultPage(all, page));
   expect(pages.flatMap(page => page.rows)).toEqual(all);
   expect(pages.map(page => page.more)).toEqual([true, true, false]);
+});
+
+test('курсор списка статей: 16 цифр микросекунд, длиннее база не разберёт', () => {
+  const after = (value: string) => directoryQuery({ after: value }, states, []).after;
+  expect(after('1798286266072140.1004')).toBe('1798286266072140.1004');
+  for (const value of ['17982862660721401.1004', '99999999999999999999.1', '1798286266072140.', '.1']) expect(after(value)).toBe('');
+  expect(KB_CURSOR_PATTERN.exec('1798286266072140.1004')?.slice(1)).toEqual(['1798286266072140', '1004']);
 });
 
 test('фразы: счётчик соответствует серверу, ошибка указывает физическую строку', () => {

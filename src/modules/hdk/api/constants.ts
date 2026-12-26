@@ -25,7 +25,7 @@ export { COMMENT_BODY_MAX, COMMENT_REJECT_REASON_MAX, COMMENTS_PAGE_LIMIT, FEEDB
 // Веха K4, поток Г: вид статьи, который показывается клиенту страницей (фрагмент для AI нет; решение 0229, п. 3).
 export { isListedType, QUICK_ARTICLE_TYPE } from '../pref';
 // Веха K5, поток А: виды списков работы переводчика и предел строк списка.
-export { KB_LIST_QUERY_MAX, KB_LIST_LIMIT, TRANSLATION_LIST_KINDS, type TranslationListKind } from '../pref';
+export { KB_CURSOR_PATTERN, KB_LIST_QUERY_MAX, KB_LIST_LIMIT, TRANSLATION_LIST_KINDS, type TranslationListKind } from '../pref';
 export const CONTEXT_LINKS_MAX = 100;
 export const CONTEXT_POSITION_MAX = 2_147_483_647;
 // EXT1-4d: отдельные справки (решение 0347): пространства по умолчанию, адрес и цвета справки.

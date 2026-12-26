@@ -8,7 +8,7 @@ import type { FlowListColumns } from '../core/flow-list';
 import { KB_LIST_STATES, kbListTx, type KbListRow } from '../core/kb-list';
 import { levelsTx, type Names, type SectionRow, sectionsOfSpacesTx, spaceByCodeTx, spacesTx, spaceTextsTx } from '../core/spaces';
 import { HdkError, parseOrThrow } from '../error';
-import { ARTICLE_TYPES, type ArticleStatus, type ArticleType, KB_LIST_LIMIT, KB_LIST_QUERY_MAX, type KbLanguageState, SPACE_CODE_PATTERN, type SpaceAudience } from '../pref';
+import { ARTICLE_TYPES, type ArticleStatus, type ArticleType, KB_CURSOR_PATTERN, KB_LIST_LIMIT, KB_LIST_QUERY_MAX, type KbLanguageState, SPACE_CODE_PATTERN, type SpaceAudience } from '../pref';
 
 // Модуль hdk, слой api: список статей базы знаний /agent/kb и разделы видимых пространств (веха K1, задача 9; ТЗ 18.9
 // "Список статей", 18.11; SK1, шаг 1; решение 18 плана K1). Видит любой сотрудник; строки только видимых ему
@@ -112,8 +112,6 @@ function trail(sections: SectionRow[], sectionId: string | null): Names[] {
   return out;
 }
 
-/** Курсор страницы списка в адресе: микросекунды времени изменения и номер, "1765950000000000.123". */
-const CURSOR = /^(\d{1,20})\.(\d{1,12})$/;
 const cursorOf = (row: KbListRow): string => `${row.cursor.micros}.${row.cursor.number}`;
 
 /** Статьи видимых пространств по фильтрам, новые изменения первыми; пространство не видно: пусто. Первая страница. */
@@ -130,7 +128,7 @@ export async function listKbArticlesPage(ctx: StaffContext, input: unknown = {},
 }> {
   requireStaff(ctx);
   const data = parseOrThrow(listInput, input);
-  const cursor = data.after ? CURSOR.exec(data.after) : null;
+  const cursor = data.after ? KB_CURSOR_PATTERN.exec(data.after) : null;
   if (data.after && !cursor) throw new HdkError('invalid_input');
   return withActor(ctx.actor, async (tx) => {
     const space = data.spaceCode ? await spaceByCodeTx(tx, data.spaceCode) : null;

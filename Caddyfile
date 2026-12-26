@@ -101,19 +101,27 @@
 	# браузера за 2 секунды. Ответ text/event-stream reverse_proxy отдаёт сразу, без накопления.
 	@compressible not path /api/stream
 	encode @compressible zstd gzip
-	# Импорт разбирает пакет до 25 МиБ в портале. На остальных адресах вложения идут напрямую в хранилище.
+	# Импорт разбирает пакет до 25 МиБ в портале. Спецификация API (до 5 МБ) и файлы удержания (до 10 МиБ) тоже идут формой
+	# через портал. На остальных адресах вложения идут напрямую в хранилище.
 	@kb_import {
 		method POST
 		path /api/kb/imports
 	}
+	@file_forms {
+		method POST
+		path /api/kb/api-docs /api/agent/care-month /api/agent/care-feed
+	}
 	@other_requests {
 		not {
 			method POST
-			path /api/kb/imports
+			path /api/kb/imports /api/kb/api-docs /api/agent/care-month /api/agent/care-feed
 		}
 	}
 	request_body @kb_import {
 		max_size 27MB
+	}
+	request_body @file_forms {
+		max_size 11MB
 	}
 	request_body @other_requests {
 		max_size 2MB

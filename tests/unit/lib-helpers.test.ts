@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { cookieValue } from '@/lib/cookies';
-import { firstParam, uuidParam } from '@/lib/search-params';
+import { readFileSync } from 'node:fs';
+import { firstParam, isRecordNumber, uuidParam } from '@/lib/search-params';
 
 // Общие помощники вместо копий в каждой странице и модуле (проверка main, Q10).
 
@@ -16,6 +17,20 @@ test('идентификатор из адреса: чужое значение 
   expect(uuidParam(id)).toBe(id);
   expect(uuidParam([id, 'x'])).toBe(id);
   for (const value of ['2', '', `${id}'`, '-'.repeat(36), '11111111-1111-1111-1111-111111111111', undefined]) expect(uuidParam(value)).toBeUndefined();
+});
+
+test('номер записи из адреса: ноль, ведущий ноль и лишние знаки не номер', () => {
+  for (const value of ['1', '1004', '999999999999']) expect(isRecordNumber(value)).toBe(true);
+  for (const value of ['0', '000', '01', '', '-1', '1.5', '1000000000000', '1 ', 'x']) expect(isRecordNumber(value)).toBe(false);
+});
+
+test('страницы статьи и отчёта берут номер и идентификаторы из адреса общей проверкой', () => {
+  // Своё мягкое правило пропускало значение, которое отвергает запрос модуля: вместо 404 или списка был экран ошибки.
+  const page = (path: string) => readFileSync(`src/app/[locale]/(agent)/agent/${path}/page.tsx`, 'utf8');
+  for (const path of ['solutions/[number]', 'solutions/[number]/preview', 'kb/review/[number]']) expect(page(path), path).toMatch(/!isRecordNumber\(\w+\)\) notFound\(\)/);
+  const report = page('kb/report');
+  for (const name of ['module', 'section', 'tag']) expect(report, name).toContain(`uuidParam(query.${name})`);
+  expect(report).not.toContain('UUID.test');
 });
 
 test('значение куки по имени без раскодирования, похожее имя не подходит', () => {

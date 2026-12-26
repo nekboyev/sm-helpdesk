@@ -47,7 +47,7 @@ flowchart LR
 | `worker` | Фоновые задачи pg-boss: письма, каналы, сроки, проверка файлов, AI, индекс поиска | `data`, `scan`, `embed`, `search`, `asr` | Нет | Отметка `ops.heartbeat` не старше 3 минут |
 | `postgres` | PostgreSQL 18 с pgvector: все данные портала | `data` | Том `pg_data`; каталог `wal-archive` при включённом архиве | `pg_isready` |
 | `clamav` | Антивирус вложений | `scan` | Том `clamav_db` (базы подписей, восстановимы) | `clamdcheck.sh` |
-| `tei` | Смысловые векторы, модель BGE-M3 | `embed` | Том `tei_models` (веса, восстановимы) | Нет: долг в `docs/backlog.md` |
+| `tei` | Смысловые векторы, модель BGE-M3 | `embed` | Том `tei_models` (веса, восстановимы) | `/health` через `/dev/tcp` (решение 0681). Без весов модели не станет healthy, портал при этом работает |
 | `typesense` | Поиск с опечатками, профиль `search` | `search` | Том `typesense_data` (индекс производный) | `/health` |
 | `asr` | Расшифровка речи, профиль `asr` | `asr` | Нет | `hub-asr health`, задана в образе |
 | `export`, `export-gate` | Выгрузка статей в PDF и шлюз к порталу | `export_print`, `edge` | Нет | У `export` сокет, у шлюза порт 8090 |

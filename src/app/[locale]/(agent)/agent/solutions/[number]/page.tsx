@@ -1,3 +1,4 @@
+import { isRecordNumber } from '@/lib/search-params';
 import { ArrowLeft, Eye } from 'lucide-react';
 import { STATE_TONE } from '../../kb/_flow/tones';
 import { localizedTitle } from '@/i18n/page-metadata';
@@ -73,7 +74,7 @@ const IN_FLOW = new Set(['in_review', 'approved', 'scheduled']);
 export default async function SolutionEditorPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ done?: string; error?: string; locale?: string; signature?: string; plan?: string; flowDone?: string; flowError?: string; translationError?: string; period?: string; sources?: string }> }) {
   const staff = await requireStaffActor();
   const { number } = await params;
-  if (!/^\d{1,12}$/.test(number)) notFound();
+  if (!isRecordNumber(number)) notFound();
   const { done, error, locale: requested, signature: signatureResult, plan: planResult, flowDone, flowError, translationError, period: periodParam, sources: sourcesParam } = await searchParams;
   const lang = requested && isLocale(requested) ? requested : undefined;
   const state = await solutionEditorState(staff, { number, ...(lang ? { locale: lang } : {}) });

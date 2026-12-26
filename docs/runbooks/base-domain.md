@@ -1,6 +1,6 @@
 # Свой домен открытой базы знаний
 
-План HDK3, Д7 и Д8 (решения [0664](../decisions/0664-hdk3-api-docs-and-domains.md) и [0679](../decisions/0679-hdk3-domain-certificates.md)). Открытая база может жить на своём поддомене, например `docs.smartup24.com`. Закрытым базам домен не даётся. `hubc` это `docker compose -f /opt/smartup-hub/compose.prod.yaml`.
+План HDK3, Д7 и Д8 (решения [0664](../decisions/0664-hdk3-api-docs-and-domains.md) и [0679](../decisions/0679-hdk3-domain-certificates.md)). Открытая база может жить на своём поддомене, например `docs.smartup24.com`. Закрытым базам домен не даётся. Ниже `hubc` это функция оболочки пользователя выкладки (`sudo -iu deploy`; [launch.md, раздел 8](launch.md#8-файлы-и-секреты-на-сервере)): образ она берёт из `releases/current`. Команды `systemctl` и `provision.sh` администратор выполняет с `sudo` из своей учётной записи.
 
 ## Как устроено
 

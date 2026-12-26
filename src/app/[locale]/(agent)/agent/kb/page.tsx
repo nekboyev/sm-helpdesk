@@ -6,7 +6,7 @@ import { getDates } from '@/i18n/dates';
 import { Link } from '@/i18n/navigation';
 import { isLocale, type Locale, LOCALES } from '@/i18n/locales';
 import { uuidParam } from '@/lib/search-params';
-import { ARTICLE_TYPES, type ArticleType, KB_LEVELS, SPACE_CODE_PATTERN } from '@/modules/hdk/api/constants';
+import { ARTICLE_TYPES, type ArticleType, KB_CURSOR_PATTERN, KB_LEVELS, SPACE_CODE_PATTERN } from '@/modules/hdk/api/constants';
 import { KB_LIST_STATES, type KbLanguageState, listKbArticlesPage, visibleSections } from '@/modules/hdk/api/kb-list';
 import { listTags } from '@/modules/hdk/api/tags';
 import { listActiveModules } from '@/modules/hdr/api';
@@ -49,7 +49,6 @@ const languageIcons = {
 
 type Query = Record<string, string | string[] | undefined>;
 /** Курсор страницы списка и номер её первой строки для подвала. */
-const CURSOR = /^\d{1,20}\.\d{1,12}$/;
 const FROM = /^\d{1,7}$/;
 
 export default async function KbListPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -79,7 +78,7 @@ export default async function KbListPage({ searchParams }: { searchParams: Promi
   const [allTags, modules] = await Promise.all([listTags(staff), listActiveModules(staff.actor, place)]);
   const tagId = query.tag && allTags.some((tag) => tag.tagId === query.tag) ? query.tag : undefined;
   const moduleId = query.module && modules.some((item) => item.moduleId === query.module) ? query.module : undefined;
-  const after = query.after && CURSOR.test(query.after) ? query.after : undefined;
+  const after = query.after && KB_CURSOR_PATTERN.test(query.after) ? query.after : undefined;
   const from = after && query.from && FROM.test(query.from) ? Math.max(1, Number(query.from)) : 1;
   const [{ rows, next }, directory] = await Promise.all([
     listKbArticlesPage(staff, { state, ...(spaceCode ? { spaceCode } : {}), ...(sectionId ? { sectionId } : {}), ...(type ? { type } : {}), ...(lang ? { locale: lang } : {}), ...(ownerId ? { ownerId } : {}), ...(q ? { q } : {}), ...(verify ? { needsVerification: true } : {}), ...(tagId ? { tagId } : {}), ...(moduleId ? { moduleId } : {}), ...(after ? { after } : {}) }),

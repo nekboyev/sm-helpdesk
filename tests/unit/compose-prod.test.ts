@@ -56,9 +56,19 @@ test('Caddy по разделу 13.4: сжатие, предел тела, за�
 
 test('Caddy допускает пакет K7 только для POST на адрес импорта', () => {
   expect(caddyfile).toMatch(/@kb_import \{\s+method POST\s+path \/api\/kb\/imports\s+\}/);
-  expect(caddyfile).toMatch(/@other_requests \{\s+not \{\s+method POST\s+path \/api\/kb\/imports\s+\}\s+\}/);
+  expect(caddyfile).toMatch(/@other_requests \{\s+not \{\s+method POST\s+path \/api\/kb\/imports \/api\/kb\/api-docs \/api\/agent\/care-month \/api\/agent\/care-feed\s+\}\s+\}/);
   expect(caddyfile).toMatch(/request_body @kb_import \{\s+max_size 27MB\s+\}/);
   expect(caddyfile).toMatch(/request_body @other_requests \{\s+max_size 2MB\s+\}/);
+});
+
+test('GO1. Формы с файлами проходят через Caddy целиком: предел прокси не меньше предела портала', async () => {
+  // Портал принимает спецификацию API до 5 МБ и файлы удержания до 10 МиБ. С общим пределом 2 МБ прокси обрывал их сам.
+  const { OPENAPI_SOURCE_MAX } = await import('@/modules/hdk/transfer/openapi');
+  const { MAX_MONTH_BYTES } = await import('@/modules/hdt/care-month');
+  expect(caddyfile).toMatch(/@file_forms \{\s+method POST\s+path \/api\/kb\/api-docs \/api\/agent\/care-month \/api\/agent\/care-feed\s+\}/);
+  const limit = Number(/request_body @file_forms \{\s+max_size (\d+)MB\s+\}/.exec(caddyfile)?.[1]) * 1_000_000;
+  expect(limit).toBeGreaterThan(Math.max(OPENAPI_SOURCE_MAX, MAX_MONTH_BYTES) + 65_536);
+  for (const path of ['kb/api-docs', 'agent/care-month', 'agent/care-feed']) expect(existsSync(`src/app/api/${path}/route.ts`), path).toBe(true);
 });
 
 test('фоновый процесс с теми же ограничениями, что портал: не root, только чтение, писать можно в /tmp', () => {

@@ -1,6 +1,7 @@
 import { localizedTitle } from '@/i18n/page-metadata';
 import { SearchField } from '@/ui/components/SearchField';
 import { listQuery } from '@/lib/list-search';
+import { uuidParam } from '@/lib/search-params';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
 import { Link } from '@/i18n/navigation';
@@ -39,7 +40,6 @@ const TONE: Record<SolutionListStatus, StatusTone> = {
   published: 'green',
   archived: 'orange',
 };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function KbReportPage({ searchParams }: { searchParams: Promise<{ status?: string; module?: string; lang?: string; review?: string; space?: string; section?: string; tag?: string; verify?: string; period?: string }> }) {
   const find = listQuery(await searchParams);
@@ -51,7 +51,7 @@ export default async function KbReportPage({ searchParams }: { searchParams: Pro
   const d = await getDates();
   const query = await searchParams;
   const status = (SOLUTION_LIST_STATUSES as readonly string[]).includes(query.status ?? '') ? (query.status as SolutionListStatus) : undefined;
-  const moduleId = query.module && UUID.test(query.module) ? query.module : undefined;
+  const moduleId = uuidParam(query.module);
   const lang: Locale | undefined = query.lang && isLocale(query.lang) ? query.lang : undefined;
   const review = query.review === '1';
   const verify = query.verify === '1';
@@ -63,9 +63,9 @@ export default async function KbReportPage({ searchParams }: { searchParams: Pro
   const details = spaces;
   const spaceCode = query.space && SPACE_CODE_PATTERN.test(query.space) && spaces.some((space) => space.code === query.space) ? query.space : undefined;
   // Раздел: идентификатор или none ("Без раздела"); раздел чужого пространства фильтр просто не найдёт.
-  const sectionId = query.section === 'none' ? null : query.section && UUID.test(query.section) ? query.section : undefined;
+  const sectionId = query.section === 'none' ? null : uuidParam(query.section);
   const tags = await listTags(staff);
-  const tagId = query.tag && UUID.test(query.tag) ? query.tag : undefined;
+  const tagId = uuidParam(query.tag);
   const tg = await getTranslations('agent.kb.tags');
   const rp = await getTranslations('agent.kb.report');
   const mt = await getTranslations('agent.kb.metrics');

@@ -266,6 +266,11 @@ export const STAFF_NOTES_LIMIT = 200;
 /** Сколько строк показывает список /agent/kb за раз; поиск по заголовку до 200 знаков. */
 export const KB_LIST_LIMIT = 200;
 export const KB_LIST_QUERY_MAX = 200;
+/**
+ * Курсор страницы списка в адресе: микросекунды времени изменения и номер, "1765950000000000.123". Время до 16 цифр:
+ * хватит до 2286 года, а длинное число база не разобрала бы, и список отвечал бы экраном ошибки.
+ */
+export const KB_CURSOR_PATTERN = /^(\d{1,16})\.(\d{1,12})$/;
 /** Статус языка в списке: нет, только черновик, опубликован, опубликован машинный, устарел после правки оригинала. */
 export const KB_LANGUAGE_STATES = ['none', 'draft', 'published', 'machine', 'outdated'] as const;
 export type KbLanguageState = (typeof KB_LANGUAGE_STATES)[number];

@@ -1,3 +1,4 @@
+import { isRecordNumber } from '@/lib/search-params';
 import { localizedTitle } from '@/i18n/page-metadata';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -22,7 +23,7 @@ const DEVICES = ['phone', 'desktop'] as const;
 export default async function SolutionPreviewPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ device?: string; lang?: string }> }) {
   const staff = await requireStaffActor();
   const { number } = await params;
-  if (!/^\d{1,12}$/.test(number)) notFound();
+  if (!isRecordNumber(number)) notFound();
   const query = await searchParams;
   const state = await solutionEditorState(staff, {
     number,

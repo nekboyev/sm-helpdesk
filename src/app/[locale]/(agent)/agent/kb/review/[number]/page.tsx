@@ -1,3 +1,4 @@
+import { isRecordNumber } from '@/lib/search-params';
 import { localizedTitle } from '@/i18n/page-metadata';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -35,12 +36,11 @@ export const generateMetadata = localizedTitle('agent.kb.review.title');
 
 const DONE = new Set(['submitted', 'approved', 'returned', 'withdrawn', 'rejected', 'published', 'scheduled', 'unscheduled', 'checked', 'commented', 'replied', 'resolved']);
 const ERRORS = new Set(['forbidden', 'invalid_input', 'unsaved', 'not_found', 'conflict', 'not_ready', 'decision', 'publish', 'publish_review', 'publish_four_eyes', 'publish_public', 'publish_urgent_first', 'publish_block_review', 'publish_address', ...DECISION_ERRORS]);
-const NUMBER = /^\d{1,12}$/;
 
 export default async function KbReviewPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ locale?: string; done?: string; error?: string }> }) {
   const staff = await requireStaffActor();
   const { number: raw } = await params;
-  if (!NUMBER.test(raw)) notFound();
+  if (!isRecordNumber(raw)) notFound();
   const query = await searchParams;
   const data = await reviewPage(staff, { number: Number(raw), ...(query.locale && isLocale(query.locale) ? { locale: query.locale } : {}) });
   if (!data) notFound();

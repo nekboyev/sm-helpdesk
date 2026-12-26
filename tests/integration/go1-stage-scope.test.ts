@@ -227,6 +227,7 @@ const STAGE_1_SCHEDULES: readonly string[] = [
   'outbox.dispatch',
   'automation.process',
   'ops.watch',
+  'ops.admin_digest',
   'ops.heartbeat',
   'maintenance.cleanup',
   'retention.client_data',

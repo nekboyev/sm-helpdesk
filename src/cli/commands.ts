@@ -10,11 +10,12 @@ import { isHduError } from '@/modules/hdu/api/errors';
 import { telegramInfo } from '@/modules/hdn/api/telegram-admin';
 import { cleanupInbound, cleanupOutbox, resealChannelSecrets } from '@/modules/hdn/api/maintenance';
 import { cleanupAuthRows } from '@/modules/hdu/api/maintenance';
-import { BACKUP_KINDS, type BackupKind, cleanupRateLimits, markHost, getSearchWriter, issueSearchKeys, markBackup, prepareSearchIndex, reindexCollection, SEARCH_COLLECTIONS, type SearchCollection, searchQueueState, SearchWriteError } from '@/modules/hdc/api';
+import { BACKUP_KINDS, type BackupKind, cleanupRateLimits, functionValue, isHdcError, markHost, readSettings, setFunctionFromConsole, getSearchWriter, issueSearchKeys, markBackup, prepareSearchIndex, reindexCollection, SEARCH_COLLECTIONS, type SearchCollection, searchQueueState, SearchWriteError } from '@/modules/hdc/api';
 import { ticketFiles } from '@/modules/hdt/api/backup-files';
 import { ideaFiles } from '@/modules/hdi/api/backup-files';
 import { mediaFiles } from '@/modules/hdk/api/backup-files';
 import { attachmentInventory } from '@/modules/hdc/api/attachment-inventory';
+import { CONSOLE_FUNCTIONS } from '@/modules/hdt/api/functions';
 import { registerSearch } from '@/worker/search';
 import { resealWebhookSecrets } from '@/modules/hdw/api/webhook-jobs';
 import { importModules } from '@/modules/hdr/api/import';
@@ -22,6 +23,8 @@ import { type CorpusEntry, groupCorpus, parseCorpus } from '@/modules/hdk/api/si
 import { transferPlaybooks } from '@/modules/hdk/api/regulations';
 import { checkGlossaryCsv, importGlossary } from '@/modules/hdk/api/glossary';
 import { distributeToModuleSections } from '@/modules/hdk/api/spaces';
+import { domainCertificates } from '@/modules/hdk/api/domain-certs';
+import { sendOpsAlert } from '@/modules/hdn/api/ops';
 import { runIdeaCycle } from '@/modules/hdi/api/cycle-job';
 import { type MessageTree, parseGlossary, pretranslateMessages, uiTranslationCall } from '@/modules/hda/api/ui-translate';
 
@@ -38,6 +41,9 @@ export type CliIo = {
 };
 
 const ACTOR: SystemActor = { type: 'system', job: 'cli' };
+
+/** Состояние функции словами: выключатель или режим. */
+const stateText = (value: boolean | string): string => (value === true ? 'включено' : value === false ? 'выключено' : value);
 
 const HELP = `Использование: hub <команда> [ключи]
 
@@ -95,11 +101,20 @@ const HELP = `Использование: hub <команда> [ключи]
       принятого события АТС до текущего момента, не больше суток; --hours: последние N часов (если события после
       сбоя уже пошли). Повтор ничего не дублирует. Разбирает фоновый процесс. АТС не отдаёт журнал: код завершения 1.
 
-  modules:import --file <путь> --admin <адрес>
+  modules:import --file <путь> --admin <адрес> [--dry-run]
       Загрузить справочник модулей из выгрузки Smartup (JSON: code, parentCode, name {ru, uz, en}, screens).
       Справочник меняет только администратор портала: загрузка идёт от имени действующего администратора
       с этим адресом, журнал аудита называет его. Модули добавляются и обновляются по коду, отсутствующие
-      в файле скрываются. При ошибке справочник не меняется, команда называет запись и строку файла.
+      в файле скрываются, порядок в списках берётся из файла. При ошибке справочник не меняется, команда называет
+      запись и строку файла. --dry-run: только посчитать изменения и назвать модули, которые скроются.
+
+  settings:list
+      Функции, которые меняются только командой settings:set, и их состояние.
+
+  settings:set --code <код> --value on|off --admin <адрес> --reason <основание>
+      Включить или выключить функцию, которую с экрана не меняют: удаление данных по срокам хранения (retention.*) и
+      обзвон (cc1.*). Действует от имени администратора с этим адресом, основание попадает в журнал аудита, о смене
+      уходит сигнал. Остальные функции меняются на экране "Настройки", "Функции".
 
   seed:pilot --file <путь> --admin <адрес> [--dry-run]
       Начальные данные пилота одним файлом JSON (план подготовки M9, задача 6; пример docs/pilot/seed.example.json):
@@ -146,6 +161,11 @@ const HELP = `Использование: hub <команда> [ключи]
       целые от 0 до 100. Вызывает сценарий scripts/ops/host-watch.sh по таймеру раз в 5 минут. По отметкам фоновый
       процесс шлёт дежурным сигналы host_pressure (80% и выше) и host_mark_stale (отметок нет 15 минут).
       --host: имя сервера, обязательно: имя машины внутри контейнера меняется при каждом пересоздании.
+
+  ops:domain-certs [--at <узел:порт>] [--dry-run]
+      Проверить сроки сертификатов своих доменов баз знаний у Caddy (план HDK3, Д7). Осталось меньше 14 дней или
+      сертификата нет: сигнал дежурным domain_cert. Вызывает таймер hub-domain-certs раз в сутки в контейнере web.
+      --at: адрес Caddy внутри сети Docker, по умолчанию caddy:443. --dry-run: только показать, сигнал не слать.
 
   kb:distribute
       Разложить решения этапа 1 по разделам модулей (веха K0, решение 0191): в "Для клиентов" и "Внутреннем"
@@ -231,13 +251,16 @@ const COMMANDS: Record<string, { options: Options; required: string[] }> = {
   'kb:playbooks-transfer': { options: {}, required: [] },
   'kb:glossary-import': { options: { file: { type: 'string' }, 'dry-run': { type: 'boolean' } }, required: ['file'] },
   'maintenance:cleanup': { options: {}, required: [] },
+  'settings:list': { options: {}, required: [] },
+  'settings:set': { options: { code: { type: 'string' }, value: { type: 'string' }, admin: { type: 'string' }, reason: { type: 'string' } }, required: ['code', 'value', 'admin', 'reason'] },
   'sessions:revoke': { options: { user: { type: 'string' }, staff: { type: 'boolean' }, all: { type: 'boolean' } }, required: [] },
   'ops:attachment-inventory': { options: {}, required: [] },
   'ops:backup-mark': { options: { kind: { type: 'string' }, bytes: { type: 'string' } }, required: ['kind'] },
   'ops:host-mark': { options: { disk: { type: 'string' }, mem: { type: 'string' }, cpu: { type: 'string' }, host: { type: 'string' } }, required: ['host', 'disk', 'mem', 'cpu'] },
+  'ops:domain-certs': { options: { at: { type: 'string' }, 'dry-run': { type: 'boolean' } }, required: [] },
   'ideas:cycle': { options: { month: { type: 'string' } }, required: ['month'] },
   'secrets:reseal': { options: {}, required: [] },
-  'modules:import': { options: { file: { type: 'string' }, admin: { type: 'string' } }, required: ['file', 'admin'] },
+  'modules:import': { options: { file: { type: 'string' }, admin: { type: 'string' }, 'dry-run': { type: 'boolean' } }, required: ['file', 'admin'] },
   'signatures:test': { options: { dir: { type: 'string' } }, required: [] },
   'i18n:pretranslate': {
     options: { to: { type: 'string' }, name: { type: 'string' }, from: { type: 'string' }, out: { type: 'string' }, glossary: { type: 'string' }, force: { type: 'boolean' } },
@@ -559,6 +582,40 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         io.out(`Отметка ресурсов записана: диск ${diskPct}%, память ${memPct}%, процессор ${cpuPct}%.`);
         return 0;
       }
+      case 'ops:domain-certs': {
+        const at = typeof values.at === 'string' ? values.at : 'caddy:443';
+        if (!/^[a-z0-9][a-z0-9.-]{0,62}:\d{1,5}$/i.test(at)) throw new UsageError('--at: узел и порт, например caddy:443.');
+        const found = await domainCertificates(ACTOR, { at });
+        for (const item of found) io.out(`${item.domain}: ${item.daysLeft === null ? 'сертификата нет' : `осталось дней ${item.daysLeft}`}`);
+        const bad = found.filter((item) => !item.ok);
+        if (found.length === 0) io.out('Работающих доменов баз знаний нет.');
+        if (bad.length === 0 || values['dry-run'] === true) return 0;
+        const kinds = bad.map((item) => (item.daysLeft === null ? item.domain : `${item.domain} (${item.daysLeft})`)).join(', ');
+        const sent = await sendOpsAlert({ code: 'domain_cert', count: bad.length, kinds }, new Date());
+        if (sent === 0) io.err('Сигнал дежурным не ушёл: нет получателей или отправка не удалась.');
+        return sent === 0 ? 1 : 0;
+      }
+      case 'settings:list': {
+        const values = await readSettings(CONSOLE_FUNCTIONS.map((def) => def.code));
+        for (const def of CONSOLE_FUNCTIONS) io.out(`${def.code.padEnd(32)} ${stateText(functionValue(def, values.get(def.code)))}`);
+        return 0;
+      }
+      case 'settings:set': {
+        const def = CONSOLE_FUNCTIONS.find((item) => item.code === text('code'));
+        if (!def) {
+          io.err(`Командой функция ${text('code').slice(0, 60)} не меняется. Список: hub settings:list. Остальные: "Настройки", "Функции".`);
+          return 1;
+        }
+        const value = { on: true, off: false }[text('value')];
+        if (value === undefined) {
+          io.err('--value: on или off');
+          return 1;
+        }
+        const ctx = await adminContextByEmail(ACTOR, text('admin'));
+        const before = await setFunctionFromConsole(ctx, def, value, text('reason'));
+        io.out(before === value ? `${def.code}: уже ${stateText(value)}, ничего не изменено.` : `${def.code}: было ${stateText(before)}, стало ${stateText(value)}.`);
+        return 0;
+      }
       case 'sessions:revoke': {
         const user = values.user;
         const chosen = [typeof user === 'string', values.staff === true, values.all === true].filter(Boolean).length;
@@ -601,11 +658,17 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
           io.err(`Файл не прочитан: ${text('file')}`);
           return 1;
         }
-        const result = await importModules(admin, content, 'cli');
+        const dryRun = values['dry-run'] === true;
+        const result = await importModules(admin, content, 'cli', { dryRun });
         if (!result.ok) {
           io.err('Справочник не загружен, ошибки в файле:');
           for (const problem of result.problems) io.err(`  ${problem}`);
           return 1;
+        }
+        if (dryRun) {
+          io.out(`Сухой прогон, справочник не изменён: добавится ${result.added}, обновится ${result.updated}, скроется ${result.passive}.`);
+          for (const item of result.hidden) io.out(`  скроется: ${item.code} (${item.name})`);
+          return 0;
         }
         io.out(`Справочник модулей загружен: добавлено ${result.added}, обновлено ${result.updated}, скрыто ${result.passive}.`);
         return 0;
@@ -812,6 +875,10 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     }
     if (isHduError(error)) {
       io.err(ERROR_TEXT[error.code] ?? `Ошибка: ${error.code}`);
+      return 1;
+    }
+    if (isHdcError(error) && command === 'settings:set') {
+      io.err(error.code === 'invalid_input' ? '--reason: основание от 5 до 300 знаков.' : 'Нет прав на это действие.');
       return 1;
     }
     // Сбой Typesense: только код (адрес и ключ в вывод не идут).

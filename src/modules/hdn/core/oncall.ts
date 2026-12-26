@@ -18,7 +18,7 @@ export const ONCALL_CHAT_SETTING = 'notify.oncall_chat_id';
 export const ONCALL_BOT_SETTING = 'notify.oncall_bot';
 const SECRET_CODE = 'oncall_telegram_bot';
 const SECRET_CONTEXT = 'oncall-telegram';
-const SYSTEM = { type: 'system', job: 'outbox.dispatch' } as const;
+const SYSTEM = { type: 'system', job: 'outbox.dispatch', wide: 'portal' } as const;
 
 /** Номер чата Telegram: группа или канал (-100...), личный чат (число) или @имя канала. */
 export const ONCALL_CHAT = z.string().trim().regex(/^(?:-?\d{1,20}|@[A-Za-z0-9_]{5,32})$/);
@@ -54,7 +54,7 @@ export async function oncallTelegram(): Promise<{ token: string; chatId: string 
 export async function saveOncallBotToken(staff: StaffActor, token: string): Promise<void> {
   if (staff.type !== 'staff' || staff.staffRole !== 'admin') throw new Error('бот дежурных: токен задаёт только администратор');
   const sealed = getSecretBox().seal(BOT_TOKEN.parse(token), SECRET_CONTEXT);
-  await withActor({ type: 'system', job: 'settings.oncall-bot' }, async (tx) => {
+  await withActor({ type: 'system', job: 'settings.oncall-bot', wide: 'portal' }, async (tx) => {
     await tx
       .insert(channelSecrets)
       .values({ code: SECRET_CODE, sealed })
@@ -121,6 +121,20 @@ function realBot(token: string): OncallBot {
       await bot.sendMessage(chatId, text);
     },
   };
+}
+
+/**
+ * Отправитель действующим ботом дежурных в прежний чат, пока он не совпадает с действующим: прежний чат узнаёт, что
+ * получателей сигналов сменили (решение 0656). Бот не настроен или чат тот же: null.
+ */
+export async function oncallSenderTo(chatId: string): Promise<OncallSender | null> {
+  const chat = ONCALL_CHAT.safeParse(chatId);
+  const config = await oncallTelegram();
+  if (!chat.success || config?.chatId === chat.data) return null;
+  const token = config?.token ?? getEnv().TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  const bot = (factoryOverride ?? realBot)(token);
+  return { send: (text: string) => bot.send(chat.data, text) };
 }
 
 /** Отправитель сообщений в чат дежурных по настройкам в момент отправки. */

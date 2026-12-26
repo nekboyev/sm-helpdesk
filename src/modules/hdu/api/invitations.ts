@@ -1,9 +1,10 @@
 import 'server-only';
+import { PERMISSIONS } from '@/modules/hdc/pref';
 import { redeemAllowed } from './redeem-limit';
 import { z } from 'zod';
 import { getEnv } from '@/env';
 import { LOCALES } from '@/i18n/locales';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from './rate-rules';
 import { clientIp, consumeRateLimit, rateKey } from '@/modules/hdc/api';
 import { invitationMail, queueMail } from '@/modules/hdn/api';
 import { acceptInvitationTx, createGuestInvitation, createInvitation, findPendingInvitation, listOrgInvitations, revokeOrgInvitation } from '../core/invitations';
@@ -56,7 +57,7 @@ export async function inviteMember(scope: OrgScope, input: unknown): Promise<{ i
 }
 
 /** Кто приглашает отправителя письма: роли, которые ведут обращения (решение 13 вехи M4). */
-const GUEST_INVITERS = new Set(['agent_l1', 'agent_l2', 'care', 'admin']);
+const GUEST_INVITERS: ReadonlySet<string> = new Set(PERMISSIONS['guests.invite'].roles);
 const guestInviteInput = z.object({ guestUserId: uuidInput, orgId: uuidInput });
 
 /**

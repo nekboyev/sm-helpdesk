@@ -184,7 +184,7 @@ test('text-lg вне заголовков h1-h3, заголовки через S
     '<header className="text-lg">x</header>',
     '<h4 className="text-lg">x</h4>',
     '<SectionTitle id="space-levels">x</SectionTitle>',
-    '<h2 className="text-section-title font-semibold">x</h2>',
+    '<h2 className="text-section-title">x</h2>',
   ].join('\n');
   expect(findUiRuleViolations('src/app/x/page.tsx', text)).toEqual([]);
   expect(findUiRuleViolations('src/ui/components/Form.tsx', '<h2 className="text-lg">x</h2>')).toEqual([]);
@@ -223,8 +223,7 @@ test('карточка рамкой в экранах модуля знаний 
     expect(findUiRuleViolations(path, KB_CARD).map((v) => v.rule), path).toContain('card-idiom');
 });
 
-test('вне модуля знаний, у полей, полос и всплывающих панелей правило карточки молчит', () => {
-  expect(findUiRuleViolations('src/ui/ticket/x.tsx', KB_CARD).map((v) => v.rule)).not.toContain('card-idiom');
+test('у полей, полос и всплывающих панелей правило карточки молчит', () => {
   for (const text of [
     '<Card asChild><li className="flex gap-2 p-3">',
     '<div className="rounded-control border border-border bg-popover p-1">',
@@ -252,4 +251,100 @@ test('размер числом в файлах Теза находится, т�
   for (const text of ['<span className="size-tez-badge rounded-chip" />', '<a className="min-h-control" />', '<i className="size-tez-dot" />'])
     expect(findUiRuleViolations(tez, text).map((v) => v.rule), text).not.toContain('numeric-size');
   expect(findUiRuleViolations('src/ui/ticket/StatusLine.tsx', '<Clock className="size-5" />').map((v) => v.rule)).not.toContain('numeric-size');
+});
+
+// HDC2, У2 (лист требований к экрану, строки 2, 3 и 6): окно браузера, сырое поле поиска, голый заголовок таблицы.
+test('окно подтверждения браузера находится в любом коде интерфейса', () => {
+  const screen = 'src/app/[locale]/(agent)/agent/calls/CallCard.tsx';
+  for (const text of ['if (!window.confirm(labels.wrong)) return;', 'window.alert(text);', 'const name = window.prompt(label);', 'globalThis.confirm(text)'])
+    expect(findUiRuleViolations(screen, text).map((v) => v.rule), text).toContain('native-dialog');
+  expect(findUiRuleViolations('src/ui/components/x.tsx', 'window.confirm(a)').map((v) => v.rule)).toContain('native-dialog');
+  for (const text of ['<ConfirmDialog labels={labels} />', 'return confirm(request, key);', '// раньше был window.confirm(text)'])
+    expect(findUiRuleViolations(screen, text).map((v) => v.rule), text).not.toContain('native-dialog');
+});
+
+test('поле поиска вне общих компонентов находится, общие компоненты проходят', () => {
+  for (const path of ['src/app/[locale]/(agent)/agent/calls/page.tsx', 'src/app/[locale]/(portal)/ideas/page.tsx', 'src/ui/kb/SearchBox.tsx'])
+    for (const text of ['<Input type="search" name="q" />', "  type={'search'}", "  type='search'"])
+      expect(findUiRuleViolations(path, text).map((v) => v.rule), text).toContain('raw-search');
+  expect(findUiRuleViolations('src/ui/components/SearchInput.tsx', '<Input type="search" />').map((v) => v.rule)).not.toContain('raw-search');
+  for (const text of ['<SearchInput name="q" />', '<form role="search">', '<Input type="text" />'])
+    expect(findUiRuleViolations('src/ui/kb/SearchBox.tsx', text).map((v) => v.rule), text).not.toContain('raw-search');
+});
+
+test('голый заголовок <th в экранах сотрудника находится, Th и RowTh проходят', () => {
+  const agent = 'src/app/[locale]/(agent)/agent/metrics/nps/page.tsx';
+  for (const text of ['<th scope="col">x</th>', '<th scope="row" className="px-3">x</th>', '<th'])
+    expect(findUiRuleViolations(agent, text).map((v) => v.rule), text).toContain('raw-th');
+  for (const text of ['<Th numeric>x</Th>', '<RowTh>x</RowTh>', '<thead>', '<THead>'])
+    expect(findUiRuleViolations(agent, text).map((v) => v.rule), text).not.toContain('raw-th');
+  expect(findUiRuleViolations('src/app/[locale]/(portal)/org/page.tsx', '<th>x</th>').map((v) => v.rule)).not.toContain('raw-th');
+});
+
+// HDC2, У3: движение уважает настройку "меньше движения", длительности из токенов; кольцо фокуса одной утилитой.
+test('движение без motion-safe и длительность числом находятся', () => {
+  const file = 'src/ui/components/x.tsx';
+  for (const text of ['<i className="size-4 transition-transform group-open:rotate-180" />', '<i className="animate-pulse" />', '<i className="motion-safe:transition-colors duration-300" />', '<i className="delay-75" />', '<i className="ease-in-out" />'])
+    expect(findUiRuleViolations(file, text).map((v) => v.rule), text).toContain('motion');
+  for (const text of ['<i className="motion-safe:transition-transform" />', '<i className="motion-safe:animate-pulse" />', '<i className="motion-safe:transition-shadow duration-base ease-out-soft" />', '<i className="animate-none transition-none" />', "import './release-input';", 'const [pending, transition] = useTransition();'])
+    expect(findUiRuleViolations(file, text).map((v) => v.rule), text).not.toContain('motion');
+});
+
+test('кольцо фокуса в общих компонентах только утилитой focus-ring', () => {
+  const file = 'src/ui/components/x.tsx';
+  for (const text of ['<a className="outline-none focus-visible:ring-2 focus-visible:ring-ring" />', '<a className="focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />'])
+    expect(findUiRuleViolations(file, text).map((v) => v.rule), text).toContain('focus-pair');
+  for (const text of ['<a className="focus-ring" />', '<a className="focus-ring-inset" />', '<input className="focus-visible:ring-2 focus-visible:ring-ring/30" />'])
+    expect(findUiRuleViolations(file, text).map((v) => v.rule), text).not.toContain('focus-pair');
+  // В экранах пара остаётся до прохода экрана: правило сдерживает общие компоненты.
+  expect(findUiRuleViolations('src/app/[locale]/(portal)/x.tsx', '<a className="focus-visible:ring-2 focus-visible:ring-ring" />').map((v) => v.rule)).not.toContain('focus-pair');
+});
+
+// Подзаголовки и карточки одного вида (решение 0674).
+const rules = (path: string, text: string) => findUiRuleViolations(path, text).map((v) => v.rule);
+const SCREEN = 'src/app/[locale]/(portal)/x/page.tsx';
+
+test('подзаголовок экрана только через SectionTitle: жирный h2-h4 с классами вручную ловится, в том числе на нескольких строках', () => {
+  for (const text of [
+    '<h2 className="text-sm font-semibold">Состав</h2>',
+    '<h3 className="font-medium text-muted-foreground">{t("x")}</h3>',
+    "<h4 className={cn('font-bold', open && 'mt-2')}>x</h4>",
+    '<h2\n  id="a"\n  onClick={() => go()}\n  className="flex gap-2 font-semibold"\n>\n  x\n</h2>',
+  ])
+    expect(rules(SCREEN, text), text).toEqual(['raw-heading']);
+  expect(findUiRuleViolations(SCREEN, '<p>a</p>\n<h2\n  className="font-semibold"\n>x</h2>')).toEqual([{ line: 2, rule: 'raw-heading' }]);
+});
+
+test('подзаголовок: скрытый, без начертания, готовый компонент и общие компоненты проходят', () => {
+  for (const text of [
+    '<h2 className="sr-only font-semibold">Список</h2>',
+    '<h2 className="text-sm">x</h2>',
+    '<h2>x</h2><p className="font-semibold">y</p>',
+    '<SectionTitle size="sub" className="flex items-center gap-2 font-semibold">x</SectionTitle>',
+    '<CardTitle className="font-semibold">x</CardTitle>',
+  ])
+    expect(rules(SCREEN, text), text).toEqual([]);
+  expect(rules('src/ui/components/x.tsx', '<h2 className="font-semibold">x</h2>')).toEqual([]);
+  // Размер text-lg ловит прежнее правило: одно место, одно нарушение.
+  expect(rules(SCREEN, '<h2 className="text-lg font-semibold">x</h2>')).toEqual(['heading-size']);
+});
+
+test('карточка на любом экране только через Card: контур тенью и рамкой', () => {
+  for (const text of ['<li className="rounded-card bg-card p-4 shadow-hairline">', '<section className="rounded-card border border-border bg-card p-4">'])
+    for (const path of [SCREEN, 'src/ui/ticket/x.tsx', 'src/ui/reader/x.tsx']) expect(rules(path, text), path + text).toEqual(['card-idiom']);
+});
+
+test('карточка: плашка, плавающее окно, пузырь чата, наведение и общие компоненты проходят', () => {
+  for (const text of [
+    '<Card asChild><li className="flex gap-2 p-3">',
+    '<div className="rounded-card bg-card-soft p-3 shadow-hairline">',
+    '<div className="rounded-card bg-selected p-3 shadow-hairline">',
+    '<div className="rounded-card bg-card p-3 shadow-card">',
+    '<div className="rounded-card border border-border bg-card p-3 shadow-card">',
+    '<div className="rounded-card rounded-ss-none bg-card p-3 shadow-hairline">',
+    '<div className="rounded-card rounded-es-bubble-tail border border-border bg-card p-3">',
+    '<a className="rounded-card p-3 shadow-hairline hover:bg-card">',
+  ])
+    expect(rules('src/ui/ticket/x.tsx', text), text).toEqual([]);
+  expect(rules('src/ui/components/card.tsx', "'rounded-card bg-card shadow-hairline'")).toEqual([]);
 });

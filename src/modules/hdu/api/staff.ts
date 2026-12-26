@@ -5,7 +5,7 @@ import { encode as encodeQr } from 'uqr';
 import * as z from 'zod';
 import { withIdentity } from '@/db/with-identity';
 import { clientIp, consumeRateLimit, ipRateKey, noteStaffSignInFailure, rateKey, resetRateLimit, writeAudit } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from './rate-rules';
 import { cookieValue } from '@/lib/cookies';
 import { getBotCheck } from '@/security/bot-check';
 import { getAuth } from '../auth/instance';
@@ -59,7 +59,7 @@ async function recordStaffFailure(userId: string, step: FailedStep, request: Pic
     const once = await consumeRateLimit(rateKey(`staff-failure-audit:${step}`, userId), RATE_RULES.staffFailureAuditOnce);
     if (!once.allowed) return;
   }
-  await withIdentity({ type: 'system', job: 'identity.staff.sign-in' }, (tx) =>
+  await withIdentity({ type: 'system', job: 'identity.staff.sign-in', wide: 'self' }, (tx) =>
     writeAudit(tx, { action: 'staff.sign_in_failed', objectType: 'staff', objectId: userId, diff: { step }, ip: clientIp(request.headers) }),
   );
 }

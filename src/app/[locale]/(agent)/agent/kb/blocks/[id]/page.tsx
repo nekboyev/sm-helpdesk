@@ -10,6 +10,7 @@ import { blockDetail } from '@/modules/hdk/api/reusable';
 import { blockReviewersFor, blockReviewOf } from '@/modules/hdk/api/reusable-reviews';
 import { listStaffDirectory } from '@/modules/hdu/api/staff-lookup';
 import { requireStaffActor } from '@/modules/hdu/api';
+import { ConfirmSubmit } from '@/ui/components/ConfirmSubmit';
 import { Alert } from '@/ui/components/alert';
 
 import { Card, CardContent } from '@/ui/components/card';
@@ -27,7 +28,7 @@ import { archiveBlockAction, publishBlockAction, saveBlockMetaAction } from '../
 import { BlockDraftForm } from './BlockDraftForm';
 import { BlockReviewPanel } from './BlockReviewPanel';
 import { SectionTitle } from '@/ui/components/typography';
-import { Checkbox } from '@/ui/components/checkbox';
+import { EmptyState } from '@/ui/components/EmptyState';
 
 export const generateMetadata = localizedTitle('agent.kb.reusable.title');
 
@@ -62,6 +63,7 @@ const TOOLBAR_KEYS = [
   'moveDown',
   'undo',
   'redo',
+  'more',
 ] as const satisfies readonly (keyof SolutionEditorLabels)[];
 const ERRORS = new Set(['forbidden', 'invalid_input', 'not_found', 'conflict']);
 const DONE = new Set(['created', 'saved', 'published', 'archived', 'review_requested', 'review_approved', 'review_returned']);
@@ -183,7 +185,7 @@ export default async function KbBlockPage({ params, searchParams }: { params: Pr
                   случайное сохранение сделало бы его автором текста и сняло бы право утверждать. */}
               {draft?.doc && reviews.get(locale)?.review?.versionId && (!canWrite || reviews.get(locale)!.mine) && (
                 <div className="flex flex-col gap-2" data-testid={`block-draft-view-${locale}`}>
-                  <h3 className="font-semibold">{r('review.draftView', { number: draft.number })}</h3>
+                  <SectionTitle as="h3" size="sub">{r('review.draftView', { number: draft.number })}</SectionTitle>
                   <p className="text-sm text-secondary-foreground">{r('review.draftViewHint')}</p>
                   <Card className="p-4" lang={locale}>
                     <DocView doc={draft.doc} labels={viewLabels} imageSrc={() => ''} />
@@ -222,7 +224,7 @@ export default async function KbBlockPage({ params, searchParams }: { params: Pr
             {r('usages.title')}
           </SectionTitle>
           {block.usageList.length === 0 ? (
-            <p className="text-sm text-secondary-foreground">{r('usages.empty')}</p>
+            <EmptyState size="compact" text={r('usages.empty')} />
           ) : (
             <ul className="flex flex-col gap-1 text-sm">
               {block.usageList.map((usage) => (
@@ -243,13 +245,7 @@ export default async function KbBlockPage({ params, searchParams }: { params: Pr
         {block.canPublish && block.status === 'active' && block.usages === 0 && (
           <form action={archiveBlockAction} className="flex flex-wrap items-center gap-3" data-testid="block-archive">
             <input type="hidden" name="blockId" value={block.blockId} />
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox name="confirm" required />
-              {r('archive.confirm')}
-            </label>
-            <SubmitButton variant="danger" size="small">
-              {r('archive.submit')}
-            </SubmitButton>
+            <ConfirmSubmit variant="danger" size="small" label={r('archive.submit')} question={r('archive.question')} confirm={r('archive.confirm')} cancel={r('archive.cancel')} />
           </form>
         )}
       </div>

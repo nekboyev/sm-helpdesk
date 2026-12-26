@@ -24,16 +24,28 @@
 // Классы Tailwind в коде (HDK1 часть Е):
 // - z-number: слой числом (z-10, focus:z-20, -z-10, z-[60]); слой берётся из токенов --z-index-* слоя 3 src/ui/tokens.css
 //   (утилиты z-sticky, z-header, z-modal и другие);
-// - card-idiom: в экранах модуля знаний (src/ui/kb, src/ui/reader, src/ui/widget, agent/kb, agent/solutions) карточка
-//   идёт через компонент Card (src/ui/components/card.tsx), а не рамкой rounded-card border border-border.
+// - card-idiom: карточка на экране идёт через компонент Card (src/ui/components/card.tsx, свой тег через asChild), а не
+//   классами rounded-card bg-card с shadow-hairline или border border-border (решение 0674). Плашка (bg-card-soft,
+//   bg-selected), плавающее окно (shadow-card) и пузырь чата с хвостом карточками не считаются. В экранах модуля
+//   знаний (src/ui/kb, src/ui/reader, src/ui/widget, agent/kb, agent/solutions) рамка запрещена и без bg-card (HDK1, Д3).
 // Таблицы и размеры рабочего места (HDA2, часть К):
 // - raw-td: ячейка таблицы в экранах сотрудника (src/app/**/agent) только компонентом Td из src/ui/components/DataTable.tsx,
 //   без голого <td: у голой ячейки своя высота и отступы, строки разной высоты (Д2);
 // - numeric-size: в файлах Теза и полей из находки Д6 размер (size-N) и наименьшая высота (min-h-N) только токенами
 //   (size-tez-badge, min-h-control), а не числом шкалы Tailwind: круг Теза был трёх размеров числами.
+// Лист требований к экрану (HDC2, У2; docs/design/hub-system.md):
+// - native-dialog: окна браузера window.confirm, alert и prompt запрещены: в них нет названия объекта и нашего языка
+//   кнопок. Подтверждение через ConfirmDialog;
+// - raw-search: поле type="search" только в общих компонентах (SearchInput, SearchField, FilterBar);
+// - raw-th: заголовок таблицы в экранах сотрудника только компонентами Th и RowTh из DataTable.tsx.
+// - motion: переход и анимация только с motion-safe (настройка "меньше движения"), длительность и кривая из токенов
+//   (duration-base, ease-out-soft), а не duration-300 и ease-in-out;
+// - raw-heading: подзаголовок h2-h4 с начертанием вручную (font-semibold, font-bold, font-medium) на экране: вид задаёт
+//   SectionTitle, для подзаголовка size="sub" (решение 0674). Скрытый sr-only не считается.
+// - focus-pair: в общих компонентах кольцо фокуса утилитой focus-ring или focus-ring-inset из tokens.css.
 // Старые нарушения перечислены в scripts/checks/ui-rules-allowed.mjs.
 
-/** @typedef {'raw-color' | 'arbitrary-size' | 'physical-direction' | 'layer1-token' | 'default-scale' | 'heading-size' | 'css-px' | 'css-duration' | 'css-z-index' | 'css-physical' | 'z-number' | 'card-idiom' | 'raw-td' | 'numeric-size'} UiRule */
+/** @typedef {'raw-color' | 'arbitrary-size' | 'physical-direction' | 'layer1-token' | 'default-scale' | 'heading-size' | 'css-px' | 'css-duration' | 'css-z-index' | 'css-physical' | 'z-number' | 'card-idiom' | 'raw-td' | 'numeric-size' | 'native-dialog' | 'raw-search' | 'raw-th' | 'motion' | 'focus-pair' | 'raw-heading'} UiRule */
 
 const TOKENS_FILE = 'src/ui/tokens.css';
 const DESIGN_DIR = 'docs/design/';
@@ -53,6 +65,35 @@ const TAG_END = /(?<!=)>/;
 const HEADING_TAG_MAX_LINES = 10;
 
 /**
+ * Открывающий тег без знака >, который может занимать несколько строк.
+ * @param {string[]} lines @param {number} start @param {number} column
+ * @returns {{ tag: string; end: number }} end: номер последней строки тега с нуля
+ */
+function openingTag(lines, start, column) {
+  let tag = lines[start].slice(column);
+  let end = start;
+  while (!TAG_END.test(tag) && end + 1 < lines.length && end - start < HEADING_TAG_MAX_LINES) tag += `\n${lines[++end]}`;
+  const close = tag.search(TAG_END);
+  return { tag: close === -1 ? tag : tag.slice(0, close), end };
+}
+
+/** Строки, где начинается подзаголовок с начертанием вручную. @param {string[]} lines @returns {Set<number>} */
+function findStyledSubheadings(lines) {
+  /** @type {Set<number>} */
+  const starts = new Set();
+  for (let i = 0; i < lines.length; i++)
+    for (const m of lines[i].matchAll(SUBHEADING_TAG)) {
+      const { tag } = openingTag(lines, i, m.index);
+      if (HEADING_WEIGHT.test(tag) && !SR_ONLY.test(tag)) starts.add(i);
+    }
+  return starts;
+}
+
+/** Карточка, собранная классами мимо Card. @param {string} line */
+const isHandmadeCard = (line) =>
+  CARD_BASE.every((re) => re.test(line)) && !NOT_CARD.test(line) && (CARD_SHADOW.test(line) || (CARD_IDIOM[1].test(line) && CARD_IDIOM[2].test(line)));
+
+/**
  * Заголовки h1-h3 с размером text-lg и крупнее. Тег может занимать несколько строк: нарушение на строке начала тега,
  * а все строки тега попадают в covered, чтобы правило text-xl не посчитало ту же строку второй раз.
  * @param {string[]} lines
@@ -65,11 +106,8 @@ function findSizedHeadingTags(lines) {
   const covered = new Set();
   for (let i = 0; i < lines.length; i++) {
     for (const m of lines[i].matchAll(HEADING_TAG)) {
-      let tag = lines[i].slice(m.index);
-      let end = i;
-      while (!TAG_END.test(tag) && end + 1 < lines.length && end - i < HEADING_TAG_MAX_LINES) tag += `\n${lines[++end]}`;
-      const close = tag.search(TAG_END);
-      if (!HEADING_TAG_SIZE.test(close === -1 ? tag : tag.slice(0, close))) continue;
+      const { tag, end } = openingTag(lines, i, m.index);
+      if (!HEADING_TAG_SIZE.test(tag)) continue;
       starts.add(i);
       for (let k = i; k <= end; k++) covered.add(k);
     }
@@ -99,6 +137,12 @@ const KB_SCREEN = /^src\/(?:ui\/(?:kb|reader|widget)\/|app\/\[locale\]\/\(agent\
 // Экраны сотрудника: ячейка таблицы только компонентом Td (HDA2, Д2).
 const AGENT_SCREEN = /^src\/app\/\[locale\]\/\(agent\)\/agent\/.+\.tsx$/;
 const RAW_TD = /<td(?![\w-])/;
+const RAW_TH = /<th(?![\w-])/;
+// Вариант motion-safe: стоит перед классом через двоеточие, поэтому голый класс начинается после пробела или кавычки.
+const MOTION = /(?<![\w:/.-])(?:transition-(?:colors|transform|opacity|shadow|all)|animate-(?!none(?![\w-]))[a-z][\w-]*)(?![\w-])|(?<![\w/.-])(?:(?:duration|delay)-\d+|ease-(?:in|out|in-out|linear))(?![\w-])/;
+const FOCUS_PAIR = /focus-visible:ring-ring(?![\w/-])/;
+const NATIVE_DIALOG = /\b(?:window|globalThis)\s*\.\s*(?:confirm|alert|prompt)\s*\(/;
+const RAW_SEARCH = /(?<![\w-])type=(?:\{\s*)?["']search["']/;
 // Файлы Теза и полей из находки Д6 (HDA2): размер и наименьшая высота только токенами.
 const TEZ_SIZE_FILES = new Set([
   'src/ui/components/TezTip.tsx',
@@ -109,6 +153,14 @@ const TEZ_SIZE_FILES = new Set([
   'src/app/[locale]/(agent)/agent/settings/agents/TokenForm.tsx',
 ]);
 const NUMERIC_SIZE = /(?<![\w-])(?:[a-z-]+:)*(?:size|min-h)-\d/;
+// Заголовок h2-h4 с начертанием вручную (решение 0674).
+const SUBHEADING_TAG = /<h[2-4](?![\w-])/g;
+const HEADING_WEIGHT = /(?<![\w-])font-(?:semibold|bold|medium)(?![\w-])/;
+const SR_ONLY = /(?<![\w-])sr-only(?![\w-])/;
+// Карточка на любом экране: скругление и фон карточки вместе с контуром. Пузырь чата отличается углом, плавающее окно тенью.
+const CARD_BASE = [/(?<![\w:-])rounded-card(?![\w-])/, /(?<![\w:-])bg-card(?![\w/-])/];
+const CARD_SHADOW = /(?<![\w:-])shadow-hairline(?![\w-])/;
+const NOT_CARD = /(?<![\w-])(?:rounded-(?:ss-none|es-bubble-tail)|shadow-card)(?![\w-])/;
 const CARD_IDIOM = [/(?<![\w-])rounded-card(?![\w-])/, /(?<![\w:-])border(?![\w-])/, /(?<![\w-])border-border(?![\w-])/];
 
 // Классы Tailwind с физическим направлением. Перед классом стоит начало слова
@@ -185,7 +237,7 @@ function blankBlockComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
 }
 
-/** @param {string} line строка загрузчика целиком комментарий // */
+/** @param {string} line строка целиком комментарий // */
 const isLineComment = (line) => /^\s*\/\//.test(line);
 
 /**
@@ -208,6 +260,7 @@ export function findUiRuleViolations(path, text) {
   // Строки без комментариев для правил таблиц стилей: блоки /* */ убраны, строки // загрузчика пропускаются ниже.
   const styleLines = isStyle || isWidget ? blankBlockComments(text).split('\n') : [];
   const headings = isScreen ? findSizedHeadingTags(lines) : { starts: new Set(), covered: new Set() };
+  const subheadings = isScreen ? findStyledSubheadings(lines) : new Set();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const add = (/** @type {UiRule} */ rule) => found.push({ line: i + 1, rule });
@@ -218,10 +271,16 @@ export function findUiRuleViolations(path, text) {
     if (isCode && PHYSICAL_DIRECTION.test(line)) add('physical-direction');
     if (LAYER1_TOKEN.test(line)) add('layer1-token');
     if (isCode && Z_NUMBER.test(line)) add('z-number');
-    if (isKbScreen && CARD_IDIOM.every((re) => re.test(line))) add('card-idiom');
+    if ((isKbScreen && CARD_IDIOM.every((re) => re.test(line))) || (isScreen && isHandmadeCard(line))) add('card-idiom');
     if (isAgentScreen && RAW_TD.test(line)) add('raw-td');
+    if (isAgentScreen && RAW_TH.test(line)) add('raw-th');
+    if (isScreen && RAW_SEARCH.test(line)) add('raw-search');
+    if (isCode && NATIVE_DIALOG.test(line) && !isLineComment(line)) add('native-dialog');
+    if (isCode && MOTION.test(line) && !isLineComment(line)) add('motion');
+    if (path.startsWith(DESIGN_SYSTEM) && FOCUS_PAIR.test(line)) add('focus-pair');
     if (isTezSized && NUMERIC_SIZE.test(line)) add('numeric-size');
     if (headings.starts.has(i) || (isScreen && !headings.covered.has(i) && HEADING_SIZE.test(line))) add('heading-size');
+    if (subheadings.has(i) && !headings.covered.has(i)) add('raw-heading');
     if (isStyle) {
       const css = styleLines[i];
       if (hasCssPx(css)) add('css-px');

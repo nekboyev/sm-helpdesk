@@ -90,6 +90,9 @@ export const JOB_NAMES = [
   'maintenance.cleanup',
   // Сроки хранения данных клиентов (ТЗ 14.6; волна 7, T2): удаление вложений включено настройкой (миграция 0292).
   'retention.client_data',
+  // Сигнал о действии администратора и сводка за неделю (план HDC2, 0.2; решение 0656).
+  'ops.admin_action',
+  'ops.admin_digest',
   'ops.heartbeat',
   'ops.watch',
   'outbox.dispatch',
@@ -101,6 +104,8 @@ export const JOB_NAMES = [
   'search.reindex',
   'search.sync',
   'tickets.minute',
+  // Пересчёт сроков открытых обращений после правки графика и праздников (план HDR2, 0.3).
+  'tickets.sla_recalc',
   'webhooks.dispatch',
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];

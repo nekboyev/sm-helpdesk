@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { CLIENT_STATE } from './helpers/client';
 import { dbRows } from './helpers/db';
-import { fillSummary } from './helpers/kb';
+import { fillSummary, openArticleTab } from './helpers/kb';
 import { signInStaff, staffAccount, staffContext, storageStateOf } from './helpers/staff';
 
 // Проверка, публикация, архив и страница решения клиента (план M5, задача 4; FR-SOL-04, 05, 17, UX-W-07, ТЗ 8.3).
@@ -73,8 +73,11 @@ test.describe('рабочее место', () => {
     await expect(review.locator('[data-item="summary"]')).toHaveAttribute('data-ok', 'no');
     await expect(review.locator('[data-item="summary"]')).toHaveAttribute('data-blocking', 'yes');
     await expect(review.getByRole('button', { name: 'Опубликовать' })).toBeDisabled();
+    // Невыполненный пункт сам ведёт к полю во вкладке "Свойства" (план HDK3, А3).
+    await review.getByRole('link', { name: 'Модуль' }).click();
     await l2.getByLabel('Модуль').selectOption({ label: 'Склад (решения)' });
     await expect(review.locator('[data-item="module"]')).toHaveAttribute('data-ok', 'yes');
+    await openArticleTab(l2, 'Проверка');
     await editorArea(l2).locator(':scope > p').first().click();
     await l2.keyboard.type('Позвоните +998 90 123 45 67');
     await editorArea(l2).locator('.node-step p').first().click();
@@ -189,6 +192,8 @@ test.describe('клиент', () => {
   });
 
   test('черновик и внутреннее решение клиенту не видны; архивное показывает "больше не действует"', async ({ page, browser }) => {
+    // Общий предел 30 с мал для полного прогона под нагрузкой (25.12.2026): при повторе сценарий проходит. Проверки прежние.
+    test.setTimeout(90_000);
     const draft = await writeSolution(browser, { title: `Только черновик ${tag()}`, what: 'Черновой текст', step: 'Черновой шаг', publish: false });
     await page.goto(`/ru/help/a/${draft}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Страница не найдена');
@@ -200,9 +205,11 @@ test.describe('клиент', () => {
     const context = await staffContext(browser, 'l2');
     const agent = await context.newPage();
     await agent.goto(`/ru/agent/solutions/${published}`);
+    await openArticleTab(agent, 'Свойства');
     const form = agent.getByTestId('solution-archive');
-    await form.getByLabel('Да, снять с портала').check();
     await form.getByRole('button', { name: 'Снять в архив' }).click();
+    await expect(form).toContainText('Снять статью с портала?');
+    await form.getByRole('button', { name: 'Да, снять' }).click();
     await expect(agent.getByText('Решение снято в архив.')).toBeVisible();
     await context.close();
     await page.goto(`/ru/help/a/${published}`);

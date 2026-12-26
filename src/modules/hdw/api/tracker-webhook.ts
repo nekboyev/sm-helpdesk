@@ -2,7 +2,7 @@ import 'server-only';
 import * as z from 'zod';
 import { logEvent } from '@/lib/log';
 import { consumeRateLimit, ipRateKey, problemResponse, readLimited } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from './rate-rules';
 import { wakeOutbox } from '@/modules/hdn/api/outbox';
 import { applyTrackerUpdate } from '../core/dev-task-sync';
 import { devTrackerSettings } from '../dev-tracker';
@@ -76,7 +76,7 @@ export async function handleTrackerWebhook(request: Request, opts: { now?: Date 
     logEvent('warn', 'devtask.unknown_status', { ref: data.ref, status: (data.status ?? '').slice(0, 60) });
     return accepted();
   }
-  const result = await applyTrackerUpdate(SYSTEM, data.ref, { status, ...(data.version ? { version: data.version } : {}) });
+  const result = await applyTrackerUpdate({ ...SYSTEM, wide: 'cross' }, data.ref, { status, ...(data.version ? { version: data.version } : {}) });
   // Письма исполнителям о закрытой задаче уже в очереди исходящих: отправка будится после фиксации.
   if (result && result.reminded > 0) await wakeOutbox();
   return accepted();

@@ -24,6 +24,8 @@ export const SETTINGS_GROUPS = [
       { key: 'templates', href: '/agent/settings/templates' },
       { key: 'macros', href: '/agent/settings/macros' },
       { key: 'rules', href: '/agent/settings/rules' },
+      // Справочник модулей продукта (план HDR2, 0.1).
+      { key: 'modules', href: '/agent/settings/modules' },
     ],
   },
   {
@@ -44,6 +46,14 @@ export const SETTINGS_GROUPS = [
       { key: 'knowledge', href: '/agent/settings/knowledge' },
     ],
   },
+  {
+    // Портал целиком (план HDC2, 1.2 и 1.5; решение 0658).
+    key: 'portal',
+    items: [
+      { key: 'functions', href: '/agent/settings/functions' },
+      { key: 'system', href: '/agent/settings/system' },
+    ],
+  },
 ] as const;
 
 export type SettingsGroupKey = (typeof SETTINGS_GROUPS)[number]['key'];
@@ -54,6 +64,8 @@ export type SettingsSectionKey = (typeof SETTINGS_GROUPS)[number]['items'][numbe
  * отбором по этой группе действий. У самого журнала ссылки нет.
  */
 export const SECTION_AUDIT_GROUP: Readonly<Partial<Record<SettingsSectionKey, AuditGroupKey>>> = {
+  functions: 'settings',
+  system: 'settings',
   staff: 'people',
   hrm: 'people',
   sla: 'settings',
@@ -61,6 +73,7 @@ export const SECTION_AUDIT_GROUP: Readonly<Partial<Record<SettingsSectionKey, Au
   templates: 'automation',
   macros: 'automation',
   rules: 'automation',
+  modules: 'settings',
   channels: 'settings',
   mail: 'settings',
   servers: 'settings',

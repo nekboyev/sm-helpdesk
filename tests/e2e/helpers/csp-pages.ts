@@ -106,6 +106,8 @@ export const CSP_PAGES: readonly CspPage[] = [
   { route: `${A}/settings/knowledge`, path: '/ru/agent/settings/knowledge', who: 'admin' },
   { route: `${A}/settings/search`, path: '/ru/agent/settings/search', who: 'admin' },
   { route: `${A}/settings/hrm`, path: '/ru/agent/settings/hrm', who: 'admin' },
+  { route: `${A}/settings/functions`, path: '/ru/agent/settings/functions', who: 'admin' },
+  { route: `${A}/settings/system`, path: '/ru/agent/settings/system', who: 'admin' },
   { route: `${A}/settings/ai`, path: '/ru/agent/settings/ai', who: 'admin' },
   // AI-сотрудники (веха M8b, задача 3): несуществующий токен даёт "не найдено".
   { route: `${A}/settings/agents`, path: '/ru/agent/settings/agents', who: 'admin' },
@@ -116,6 +118,10 @@ export const CSP_PAGES: readonly CspPage[] = [
   { route: `${A}/settings/mail`, path: '/ru/agent/settings/mail', who: 'admin' },
   { route: `${A}/settings/channels`, path: '/ru/agent/settings/channels', who: 'admin' },
   { route: `${A}/settings/mail/queue`, path: '/ru/agent/settings/mail/queue', who: 'admin' },
+  { route: `${A}/settings/modules`, path: '/ru/agent/settings/modules', who: 'admin' },
+  { route: `${A}/settings/modules/[moduleId]`, path: '/ru/agent/settings/modules/{module}', who: 'admin' },
+  { route: `${A}/settings/modules/import`, path: '/ru/agent/settings/modules/import', who: 'admin' },
+  { route: `${A}/settings/modules/new`, path: '/ru/agent/settings/modules/new', who: 'admin' },
   { route: `${A}/settings/rules`, path: '/ru/agent/settings/rules', who: 'admin' },
   { route: `${A}/settings/rules/[ruleId]`, path: '/ru/agent/settings/rules/{rule}', who: 'admin', walk: true },
   { route: `${A}/settings/rules/new`, path: '/ru/agent/settings/rules/new', who: 'admin' },
@@ -131,18 +137,30 @@ export const CSP_PAGES: readonly CspPage[] = [
   { route: `${A}/settings/webhooks`, path: '/ru/agent/settings/webhooks', who: 'admin' },
   { route: `${A}/settings/webhooks/[endpointId]`, path: '/ru/agent/settings/webhooks/{webhook}', who: 'admin' },
   { route: `${A}/settings/webhooks/new`, path: '/ru/agent/settings/webhooks/new', who: 'admin' },
-  { route: `${A}/solutions`, path: '/ru/agent/solutions', who: 'admin' },
+  { route: `${A}/solutions`, path: '/ru/agent/solutions', who: 'admin', status: 307 },
+  { route: `${A}/kb/report`, path: '/ru/agent/kb/report', who: 'admin' },
   { route: `${A}/solutions/[number]`, path: '/ru/agent/solutions/{solution}', who: 'admin', walk: true },
   { route: `${A}/solutions/[number]/preview`, path: '/ru/agent/solutions/{solution}/preview', who: 'admin', walk: true },
   { route: `${A}/solutions/new`, path: '/ru/agent/solutions/new', who: 'admin', status: 307 },
   // Пространства базы знаний (веха K0, задача 5): администратор управляет всеми тремя пространствами.
   { route: `${A}/kb/spaces`, path: '/ru/agent/kb/spaces', who: 'admin' },
+  // План HDK3: мастер новой базы и документация API (у базы другого вида "не найдено").
+  { route: `${A}/kb/spaces/new`, path: '/ru/agent/kb/spaces/new', who: 'admin' },
+  { route: `${A}/kb/spaces/[code]/api`, path: '/ru/agent/kb/spaces/internal/api', who: 'admin', status: 404 },
   { route: `${A}/kb/spaces/[code]`, path: '/ru/agent/kb/spaces/internal', who: 'admin', walk: true },
   // Порядок статей раздела (KB-33, решение 0315): последний раздел "Внутреннего", если его нет, "не найдено".
   { route: `${A}/kb/spaces/[code]/sections/[number]`, path: '/ru/agent/kb/spaces/internal/sections/{internalSection}', who: 'admin' },
   // Список статей базы знаний и новая статья (веха K1, задача 9).
   { route: `${A}/kb`, path: '/ru/agent/kb', who: 'admin', walk: true },
   { route: `${A}/kb/new`, path: '/ru/agent/kb/new', who: 'admin' },
+  // Чтение базы знаний сотрудником (план HDK3, часть Б). Раздела и статьи по этим адресам нет: "не найдено" с той же политикой.
+  { route: `${A}/kb/read`, path: '/ru/agent/kb/read', who: 'admin', walk: true },
+  { route: `${A}/kb/read/b/[code]`, path: '/ru/agent/kb/read/b/internal', who: 'admin' },
+  { route: `${A}/kb/read/s/[ref]`, path: '/ru/agent/kb/read/s/999999999', who: 'admin', status: 404 },
+  { route: `${A}/kb/read/a/[ref]`, path: '/ru/agent/kb/read/a/999999999', who: 'admin', status: 404 },
+  { route: `${A}/kb/read/search`, path: '/ru/agent/kb/read/search?q=x', who: 'admin' },
+  { route: `${A}/kb/read/releases`, path: '/ru/agent/kb/read/releases', who: 'admin' },
+  { route: `${A}/kb/read/releases/[version]`, path: '/ru/agent/kb/read/releases/99.999', who: 'admin', status: 404 },
   // Повторно используемые блоки (веха K1, задача 6): последний блок базы браузерных тестов, если его нет, "не найдено".
   { route: `${A}/kb/blocks`, path: '/ru/agent/kb/blocks', who: 'admin' },
   { route: `${A}/kb/blocks/[id]`, path: '/ru/agent/kb/blocks/{reusableBlock}', who: 'admin', walk: true },
@@ -162,6 +180,8 @@ export const CSP_PAGES: readonly CspPage[] = [
   // Глоссарий статей (веха K5, поток Б, задача 5): список, поиск и форма термина управляющего.
   { route: `${A}/kb/glossary`, path: '/ru/agent/kb/glossary', who: 'admin' },
   // Нерабочие ссылки опубликованных статей (веха K5, задача 12).
+  { route: `${A}/kb/tags`, path: '/ru/agent/kb/tags', who: 'admin' },
+  { route: `${A}/kb/redirects`, path: '/ru/agent/kb/redirects', who: 'admin' },
   { route: `${A}/kb/links`, path: '/ru/agent/kb/links', who: 'admin' },
   // Статьи, требующие внимания (веха K8, KB-53).
   { route: `${A}/kb/attention`, path: '/ru/agent/kb/attention', who: 'admin' },
@@ -259,6 +279,7 @@ export const CSP_HANDLERS: readonly CspHandler[] = [
   { route: `${A}/ideas/[number]/files/[id]`, path: `/ru/agent/ideas/{idea}/files/${NO_ID}`, who: 'admin' },
   { route: `${A}/metrics/export`, path: '/ru/agent/metrics/export', who: 'admin' },
   { route: `${A}/queues/export`, path: '/ru/agent/queues/export?queue=all', who: 'admin' },
+  { route: `${A}/settings/modules/export`, path: '/ru/agent/settings/modules/export', who: 'admin' },
   { route: `${A}/settings/audit/export`, path: '/ru/agent/settings/audit/export', who: 'admin' },
   { route: `${A}/solutions/[number]/files/[id]`, path: `/ru/agent/solutions/{solution}/files/${NO_ID}`, who: 'admin' },
   { route: `${A}/kb/media/[id]/file`, path: `/ru/agent/kb/media/${NO_ID}/file`, who: 'admin' },
@@ -315,6 +336,7 @@ export const CSP_HANDLERS: readonly CspHandler[] = [
   { route: 'api/embed/unread', path: '/api/embed/unread', who: 'guest' },
   { route: 'api/health', path: '/api/health', who: 'guest' },
   // Страница для Chromium: только POST с короткоживущей подписью фонового процесса.
+  { route: 'api/internal/kb-domain', path: '/api/internal/kb-domain?domain=docs.example.com', who: 'guest' },
   { route: 'api/internal/kb-export/print', path: '/api/internal/kb-export/print', who: 'guest' },
   { route: 'api/internal/kb-export/media/[id]', path: `/api/internal/kb-export/media/${NO_ID}`, who: 'guest' },
   { route: 'api/ideas/similar', path: '/api/ideas/similar', who: 'client' },
@@ -328,6 +350,8 @@ export const CSP_HANDLERS: readonly CspHandler[] = [
   { route: 'api/kb/exports/[id]', path: '/api/kb/exports/00000000-0000-4000-8000-000000000001', who: 'client' },
   { route: 'api/kb/exports/[id]/download', path: '/api/kb/exports/00000000-0000-4000-8000-000000000001/download', who: 'client' },
   { route: 'api/kb/imports', path: '/api/kb/imports', who: 'admin' },
+  { route: 'api/kb/api-docs', path: '/api/kb/api-docs', who: 'admin' },
+  { route: 'api/kb/site', path: '/api/kb/site', who: 'guest' },
   // Ответ AI по справке (веха K4, задача 7): GET без токена опроса отвечает 400, POST ставит вопрос.
   { route: 'api/kb/answer', path: '/api/kb/answer?zone=site', who: 'guest' },
   // Оценка статьи посетителем (веха K3, задача В1): только POST, GET отвечает 405.

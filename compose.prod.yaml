@@ -201,14 +201,16 @@ services:
   tei: &tei
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.0@sha256:f0a4bb206b9d4877746b5b9f638e138fe683eeb9787c14d541a12c993b562d86
     restart: unless-stopped
-    # Предел пачки: со штатными 16384 токенами прогрев модели не помещается и в 7,5 ГБ, служба падает по кругу. Текст
-    # длиннее 2048 токенов (около 6 тысяч знаков) TEI обрезает сам. Замер: docs/decisions/0655-go1-first-install.md.
-    command: ['--model-id', 'BAAI/bge-m3', '--port', '80', '--max-batch-tokens', '2048']
+    command: ['--model-id', 'BAAI/bge-m3', '--port', '80']
     environment:
       # Без выхода в сеть модель берётся только из кеша на томе.
       HF_HUB_OFFLINE: '1'
       HUGGINGFACE_HUB_CACHE: /data
-    # Под нагрузкой измерено до 2,1 ГБ: предел с запасом.
+      # Размер пачки (решение 0675). При запуске TEI прогревает модель на самой большой пачке. Без ограничения это
+      # 16384 токена: прогрев не помещается ни в 3 ГБ, ни в 8 ГБ, служба перезапускается по кругу. С 2048 она
+      # занимает около 2 ГБ. Цена: текст длиннее 2048 токенов для вектора обрезается.
+      MAX_BATCH_TOKENS: '${TEI_MAX_BATCH_TOKENS:-2048}'
+    # Веса BGE-M3 и одна пачка в 2048 токенов: около 2 ГБ, предел с запасом на запросы.
     mem_limit: ${TEI_MEM_LIMIT:-3g}
     # Два ядра из восьми: пачка векторов при переиндексации не отнимает процессор у портала и базы (план AU2, И4-1).
     cpus: ${TEI_CPUS:-2}
@@ -235,6 +237,8 @@ services:
     profiles: ['tools']
     environment:
       HUGGINGFACE_HUB_CACHE: /data
+      # Тот же размер пачки, что у службы tei: иначе прогрев не помещается в память и строка Ready не появится.
+      MAX_BATCH_TOKENS: '${TEI_MAX_BATCH_TOKENS:-2048}'
     read_only: false
     networks: ['models']
 

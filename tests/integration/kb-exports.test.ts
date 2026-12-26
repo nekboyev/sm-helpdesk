@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { MemoryJobQueue, setJobQueueForTests } from '@/modules/hdc/testing';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from '../helpers/rate-rules';
 import { KB_EXPORT_PENDING_MAX, requestKbExport } from '@/modules/hdk/api/exports';
 import { asActor, pools } from './helpers/db';
 import { article, readerStaff, section } from './helpers/kb-reader';
@@ -85,7 +85,7 @@ test('права приложения на столбцы таблиц выгр�
     { table_name: 'hdk_exports', privilege_type: 'UPDATE', columns: columns('status attempt lease_id lease_until next_attempt_on manifest_hash article_numbers storage_key expires_at') },
     { table_name: 'hdk_import_items', privilege_type: 'INSERT', columns: importItemColumns },
     { table_name: 'hdk_import_items', privilege_type: 'UPDATE', columns: columns('title article_id status warnings old_path') },
-    { table_name: 'hdk_import_runs', privilege_type: 'INSERT', columns: columns('space_id source locale filename upload urls') },
+    { table_name: 'hdk_import_runs', privilege_type: 'INSERT', columns: columns('space_id section_id source locale filename upload urls') },
     { table_name: 'hdk_import_runs', privilege_type: 'UPDATE', columns: columns('status counts upload media_refs lease_id lease_until') },
   ]);
   // DELETE у hub_app есть с миграции 0308 (решение 0330): строки удаляет только ночная очистка системой, это закрепляют

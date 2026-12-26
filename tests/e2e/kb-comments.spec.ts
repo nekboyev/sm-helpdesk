@@ -74,7 +74,7 @@ test('moderator publishes and declines client comments, the text stays plain tex
   // Автор первой линии (уровень 2 в пространстве "Для клиентов") очереди не видит.
   const l1 = await staffPage(browser, 'l1');
   await l1.goto('/ru/agent/kb/comments');
-  await expect(main(l1).getByRole('heading', { level: 1, name: 'Комментарии клиентов' })).toBeVisible();
+  await expect(main(l1).getByRole('heading', { level: 1, name: 'Отзывы клиентов' })).toBeVisible();
   await expect(main(l1).locator(`[data-comment="${risky}"]`)).toHaveCount(0);
   await l1.context().close();
 
@@ -102,7 +102,15 @@ test('moderator publishes and declines client comments, the text stays plain tex
 
   const second = main(admin).locator(`[data-comment="${spam}"]`);
   await second.getByLabel('Причина отклонения').fill('Реклама');
+  // Отклонение спрашивает (план HDK3, Ж3): отмена возвращает фокус на кнопку, причина остаётся, комментарий ждёт.
   await second.getByRole('button', { name: 'Отклонить' }).click();
+  await expect(second.getByText('Отклонить комментарий?')).toBeFocused();
+  await second.getByRole('button', { name: 'Отмена' }).click();
+  await expect(second.getByRole('button', { name: 'Отклонить' })).toBeFocused();
+  await expect(second.getByLabel('Причина отклонения')).toHaveValue('Реклама');
+  expect((await state(spam)).status).toBe('pending');
+  await second.getByRole('button', { name: 'Отклонить' }).click();
+  await second.getByRole('button', { name: 'Да, отклонить' }).click();
   await expect(main(admin).getByText('Комментарий отклонён.')).toBeVisible();
   expect(await state(spam)).toEqual({ status: 'rejected', reason: 'Реклама', by: adminId });
 

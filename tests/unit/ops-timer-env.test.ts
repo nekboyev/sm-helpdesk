@@ -11,7 +11,7 @@ const test = anyTest.skipIf(process.platform === 'win32');
 
 const OPS = join(process.cwd(), 'scripts/ops');
 const IMAGE = `sha256:${'a'.repeat(64)}`;
-const SCRIPTS = ['backup.sh', 'base-backup.sh', 'audit-export.sh', 'host-watch.sh'];
+const SCRIPTS = ['backup.sh', 'base-backup.sh', 'audit-export.sh', 'host-watch.sh', 'domain-certs.sh'];
 
 function sandbox(current?: string) {
   const root = mkdtempSync(join(tmpdir(), 'hub-timer-'));

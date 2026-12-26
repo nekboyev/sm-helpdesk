@@ -11,6 +11,7 @@ import { saveTag, setArticleTags } from '@/modules/hdk/api/tags';
 import * as publicApi from '@/modules/hdk/api/public';
 import * as readerApi from '@/modules/hdk/api/reader';
 import { KB_LEAK_PATHS, LEAK_SITE, LEAK_SITE_PATHS, type LeakPath, type LeakProbe, type LeakReader, leakRedirectPaths, setLeakEmbedServer } from '../helpers/kb-leak-paths';
+import { rootWithoutTriggers } from './helpers/agent';
 import { staffCtx } from './helpers/auth';
 import { asActor, pools } from './helpers/db';
 import { seedTwoOrgs, type Fixture } from './isolation/fixture';
@@ -158,6 +159,34 @@ test('every path returns the phrase of an article open to the reader', async () 
   }
 });
 
+// План HDK3, Ж2 (решение 0677): архив базы. Открытая статья лежит в отдельной базе со своим сайтом; после архива ни один путь
+// реестра не отдаёт её фразу, в том числе ответ из кеша и файл, запрошенный до архива. После возврата пути снова её отдают.
+test('an archived base disappears from every path and comes back after restoring', async () => {
+  const { articleId, sectionNumber } = probes.public;
+  await pools.root.query(`delete from hdk_releases`);
+  await pools.root.query(`insert into hdk_spaces (code, max_audience, approval_policy, position) values ('dilery', 'public', '{"steps":1,"self_publish":false}', 40)`);
+  await pools.root.query(`insert into hdk_space_translations (space_id, locale, name) select space_id, 'ru', 'Дилеры' from hdk_spaces where code = 'dilery'`);
+  await pools.root.query(`insert into hdk_help_sites (space_id, code) select space_id, $1 from hdk_spaces where code = 'dilery'`, [LEAK_SITE]);
+  const target = `(select space_id from hdk_spaces where code = 'dilery')`;
+  for (const [table, key] of [['hdk_articles', 'article_id'], ['hdk_published', 'article_id'], ['hdk_search_documents', 'ref_id']] as const)
+    await rootWithoutTriggers(`update ${table} set space_id = ${target} where ${key} = $1`, [articleId]);
+  await rootWithoutTriggers(`update hdk_sections set space_id = ${target} where number = $1`, [sectionNumber]);
+  const open = async () => {
+    await pools.root.query(`delete from hdc_rate_limits`);
+    const found = new Set<string>();
+    for (const path of KB_LEAK_PATHS) if (has(await path.fetch(path.zone === 'public' ? VISITOR : client, 'ru', probes.public), 'public')) found.add(path.name);
+    return found;
+  };
+  const before = await open();
+  // Контроль: до архива фразу отдаёт большинство путей (релизы удалены, файлы и адреса разделов фразы не содержат).
+  expect(before.size).toBeGreaterThan(40);
+  await pools.root.query(`update hdk_spaces set archived_on = now() where code = 'dilery'`);
+  expect([...(await open())]).toEqual([]);
+  for (const path of KB_LEAK_PATHS.filter((row) => FILE.has(row.name))) expect((await path.fetch(path.zone === 'public' ? VISITOR : client, 'ru', probes.public)).startsWith('200\n'), path.name).toBe(false);
+  await pools.root.query(`update hdk_spaces set archived_on = null where code = 'dilery'`);
+  expect([...(await open())].sort()).toEqual([...before].sort());
+});
+
 test('every read function of the public and help api has a row in the registry', () => {
   // Построители адресов текста не читают; publicFeedback пишет оценку. Лента (publicFeed, publicFeedResponse) со строкой
   // реестра потока Г (Г2).
@@ -173,6 +202,14 @@ test('every read function of the public and help api has a row in the registry',
   NOT_A_READ_PATH.add('publicPopularQueries');
   // Отдельные справки (EXT1-4d): построители адресов; publicSiteCodes отдаёт только адреса справок, текста статей нет.
   for (const pure of ['publicSitePath', 'publicSiteLlmsPath', 'publicSiteSitemapPath', 'publicSiteCodes']) NOT_A_READ_PATH.add(pure);
+  // Домен базы (план HDK3, Д4): siteBaseUrl строит адрес; publicHost и publicSiteByHost отдают код, название, цвет и ссылки
+  // подвала базы, открытой посетителю, статей не читают. Закрытая база по домену не находится: hdk3-site-domain.test.ts.
+  for (const site of ['siteBaseUrl', 'publicHost', 'publicSiteByHost']) NOT_A_READ_PATH.add(site);
+  // Разрешение на сертификат домена базы (план HDK3, Д7, решение 0679): отдаёт только да или нет через publicSiteByHost, статей
+  // не читает. Отказ закрытой и архивной базе проверяет hdk3-domain-certs.test.ts.
+  NOT_A_READ_PATH.add('domainMayHaveCertificate');
+  // Отбор релизов и список справок (план HDK3, Г1, Е3): чистые функции, названия модулей и открытых посетителю справок.
+  for (const name of ['filterReleases', 'releaseFilterOf', 'publicReleaseModules', 'publicSites']) NOT_A_READ_PATH.add(name);
   // Будет ли ответ AI посетителю (решение 0470): отдаёт только да или нет по настройке kb.answer_enabled, статей не читает.
   NOT_A_READ_PATH.add('publicAnswerAvailable');
   // Страница поиска (решение 0470): publicSearchPage только читает заголовки запроса Next и вызывает publicSearchForPage,
@@ -240,6 +277,8 @@ test('every reader-facing export of an hdk api module that reads the published c
     'searchIdeaDocuments',
     // Импорт статей: только сотрудник (currentStaff), клиенту и посетителю отказ до чтения.
     'handleKbImportRequest',
+    // Загрузка спецификации API: только сотрудник (currentStaff), отдаёт перенаправление с кодом итога.
+    'handleApiSpecUpload',
   ]);
   // Общие шаги и маршруты, которые проверяет строка реестра под другим именем: имя строки указано рядом.
   const COVERED_BY: Record<string, string> = {

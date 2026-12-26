@@ -2,7 +2,7 @@ import 'server-only';
 import * as z from 'zod';
 import { withActor } from '@/db/with-actor';
 import { consumeRateLimit, rateKey } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from '../rate-rules';
 import { moduleCodesTx } from '@/modules/hdr/api';
 import { namesOf, type StaffContext } from '@/modules/hdu/api';
 import { orgFactsTx } from '@/modules/hdu/api/automation';
@@ -297,7 +297,7 @@ export async function openMetricsExport(
         const { found: page, orgs, modules } = await withActor(
           ctx.actor,
           async (tx) => {
-            const requests = await requestRowsTx(tx, range, take, after);
+            const requests = await requestRowsTx(tx, range, take, now, after);
             return {
               found: requests,
               orgs: await orgNames(

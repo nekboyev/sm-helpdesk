@@ -30,7 +30,14 @@
     "improved": "Improved",
     "fixed": "Fixed",
     "idea": "Idea",
-    "problem": "Known problem"
+    "problem": "Known problem",
+    "all": "All changes",
+    "allModules": "All modules",
+    "filterKind": "Type of change",
+    "filterModule": "Module",
+    "noMatch": "No releases match this filter.",
+    "subscribedNow": "Release emails are on.",
+    "unsubscribedNow": "Release emails are off."
   },
   "ReleasePublication": {
     "audienceConflict": "Remove client ideas from this internal release or change its audience.",
@@ -40,7 +47,26 @@
     "conflict": "This version changed. Refresh the page and review the edits.",
     "failed": "Could not publish this release.",
     "reviewProblems": "Review the linked problems. Close them when the fix has been confirmed.",
-    "problem": "Problem {number}"
+    "problem": "Problem {number}",
+    "fix": {
+      "title": "Correct the text",
+      "hint": "Only the existing text changes. Emails are not sent again, the correction is written to the audit log.",
+      "open": "Correct text",
+      "cancel": "Cancel",
+      "save": "Save correction",
+      "saving": "Saving…",
+      "reason": "Reason for the correction",
+      "reasonHint": "For example: a typo in a section name. The reason is shown in the audit log.",
+      "language": "Text language",
+      "heading": "New title",
+      "intro": "New introduction",
+      "item": "New text of item",
+      "nothing": "The text has not changed.",
+      "conflict": "The text was corrected in another window. Refresh the page and enter the correction again.",
+      "invalid_input": "Check the reason and the text: a title and an item cannot be empty, and no [...] marks may remain.",
+      "failed": "Could not save the correction.",
+      "done": "The release text is corrected."
+    }
   },
   "ReleaseEditor": {
     "hiddenLink": "This release links to an article in a space you cannot access. A colleague with access to that article can edit the release.",
@@ -152,7 +178,7 @@
       "saving": "Saving draft…",
       "saveHint": "Save to access publishing.",
       "publication": "Before publication",
-      "publishHint": "Publishing locks the release. Check the audience and text first.",
+      "publishHint": "After publication only the text can be corrected. Check the audience and the contents.",
       "private": "These links are private. Linking keeps task and ticket statuses unchanged.",
       "workSearch": "Number or title",
       "find": "Find task or ticket",
@@ -307,6 +333,9 @@
         "client_replied": "The client replied on request SUP-{number}",
         "mention": "You were mentioned in a note on request SUP-{number}",
         "sla_breach": "Deadline missed on request SUP-{number}",
+        "sla_soon": "Deadline is close on request SUP-{number}",
+        "pickup_overdue": "Request SUP-{number} was not picked up in time",
+        "ticket_assigned": "Request SUP-{number} is assigned to you",
         "snooze_returned": "Snoozed request SUP-{number} is back",
         "update_due": "Client update due tomorrow on request SUP-{number}",
         "holidays_reminder": "Fill in the holidays for {year}",
@@ -3113,6 +3142,8 @@
         "phoneCleared": "The phone number is removed.",
         "chatEnabled": "Chat with support is on.",
         "chatDisabled": "Chat with support is off.",
+        "surveyOn": "The rating survey is allowed.",
+        "surveyOff": "The rating survey is off.",
         "smartupSaved": "Smartup modules and version saved."
       },
       "settingsTitle": "Organization settings",
@@ -3200,6 +3231,15 @@
         "disableHint": "The organization's clients write to the chat from the client area and the Smartup widget. Once it is off, open chats become regular tickets and clients reply in them.",
         "enable": "Turn chat on",
         "disable": "Turn chat off"
+      },
+      "survey": {
+        "title": "Rating survey",
+        "on": "allowed",
+        "off": "off",
+        "disableHint": "If the survey is on for the portal, members see it on their home page. Once off, they are not asked.",
+        "enableHint": "Members of the organization are not asked for a rating. Once allowed, the question appears if the survey is on for the portal.",
+        "enable": "Allow the survey",
+        "disable": "Turn the survey off"
       },
       "info": "Details",
       "ticketsCaption": "Tickets of the organization, newest first",
@@ -3463,6 +3503,21 @@
           "title": "Verifix",
           "text": "Company HRM: staff schedules for metrics and KPI export.",
           "summary": "Staff schedules and KPI export"
+        },
+        "modules": {
+          "title": "Product modules",
+          "text": "Names and translations of Smartup modules, their order in lists, hiding, file import and export.",
+          "summary": "Modules to choose in tickets"
+        },
+        "functions": {
+          "title": "Features",
+          "text": "What is on in the portal: Tez, help answers, the survey, calls, retention periods. Switching and a view by organization.",
+          "summary": "What is on and where to change it"
+        },
+        "system": {
+          "title": "System status",
+          "text": "Background process, jobs, mail, backups, servers and the latest alerts to on-call staff.",
+          "summary": "Process, queues, backups and alerts"
         }
       },
       "servers": {
@@ -3719,6 +3774,7 @@
         "maxChatsSave": "Save limit",
         "confirmBlockTitle": "Block staff member {name}?",
         "confirmBlockText": "All their sessions end at once, and they cannot sign in again until unblocked.",
+        "confirmBlockTickets": "Open requests assigned to them: {count}. The requests stay in their line queues without an assignee.",
         "confirmBlock": "Block staff member",
         "confirmResetTitle": "Reset the password and second factor of {name}?",
         "confirmResetText": "All their sessions end. A link for a new password goes to them by email and works for 24 hours.",
@@ -3738,6 +3794,8 @@
           "blocked": "Staff member blocked, their sessions ended.",
           "unblocked": "Staff member unblocked.",
           "reset": "Access reset. The link is being emailed to the staff member. If the email does not arrive, reset access again.",
+          "sessionEnded": "The session has ended.",
+          "sessionsEnded": "All sessions of the staff member have ended.",
           "maxChats": "Chats limit saved.",
           "invitationRevoked": "Invitation revoked, the link in the email no longer works.",
           "invitationResent": "A new invitation is being sent by email, the previous link no longer works.",
@@ -3754,6 +3812,7 @@
           "stale_session": "This action needs a sign-in no older than 15 minutes.",
           "forbidden": "Not allowed: this is your own account.",
           "last_admin": "Not allowed: the portal would be left without an active administrator.",
+          "second_factor_enforced": "The second factor is required at the production address and cannot be turned off.",
           "not_found": "Staff member not found.",
           "already_member": "This address already belongs to a staff member. Change their role or reset their access in the list below.",
           "email_taken": "This address belongs to a client. Invite the staff member to their Smartup work address.",
@@ -3764,6 +3823,7 @@
         "close": "Close",
         "confirmRoleTitle": "Change the role of {name} from \"{from}\" to \"{to}\"?",
         "confirmRoleText": "The staff member's permissions change from their next action.",
+        "confirmRoleTickets": "Open requests in lines the new role does not handle: {count}. The requests stay in their line queues without an assignee.",
         "confirmRoleAdmin": "A portal administrator manages staff, settings, channels and Smartup servers.",
         "confirmRole": "Change role",
         "resend": "Send again",
@@ -3808,6 +3868,7 @@
           "on": "On",
           "off": "Off",
           "textOn": "Staff members enter a code from the app when signing in. Sign-in with an email link is closed.",
+          "enforced": "The second factor is required at the production address and cannot be turned off. If a staff member loses their phone, reset their access.",
           "textOff": "Staff members sign in with email and password or with an email link, no code is asked. Connected code apps are kept and work again once this is turned on.",
           "enable": "Turn on",
           "disable": "Turn off",
@@ -3870,6 +3931,15 @@
           "inviteShort": "Invite",
           "filters": "Filters",
           "noChange": "The permissions in the table match. Roles and available work areas may differ."
+        },
+        "sessions": {
+          "title": "Where they are signed in",
+          "none": "The staff member is not signed in anywhere.",
+          "all": "End all",
+          "confirmTitle": "End all sessions of this staff member?",
+          "confirmText": "They will have to sign in again on every device. The password and the second factor do not change.",
+          "confirm": "End all sessions",
+          "hidden": "The latest sessions are shown. {count} more will end with the rest using the button below."
         }
       },
       "audit": {
@@ -3966,7 +4036,8 @@
           "known_problem": "Known problem",
           "announcement": "Announcement",
           "call": "Call",
-          "nps_response": "NPS answer"
+          "nps_response": "NPS answer",
+          "kb_redirect": "Old help address"
         },
         "actionGroups": {
           "tickets": "Tickets",
@@ -4033,6 +4104,7 @@
             "ai_disabled": "AI processing turned off for the organization",
             "contract_end_set": "Contract end date changed",
             "chat_changed": "Chat with support turned on or off",
+            "survey_changed": "Rating survey allowed or turned off for an organization",
             "smartup_saved": "Organization's Smartup modules and version changed",
             "care_changed": "Retention case updated",
             "contact_changed": "Customer contact updated",
@@ -4114,13 +4186,20 @@
             "downloaded_by_staff": "File opened by staff"
           },
           "modules": {
-            "imported": "Module catalog imported"
+            "imported": "Module catalog imported",
+            "created": "Product module added",
+            "updated": "Product module changed",
+            "hidden": "Product module hidden",
+            "restored": "Product module restored",
+            "moved": "Product module order changed"
           },
           "sla": {
             "policy_changed": "SLA targets changed",
             "calendar_changed": "Support working hours changed",
             "holidays_changed": "Holidays changed",
-            "category_policy_changed": "Client category SLA targets changed"
+            "category_policy_changed": "Client category SLA targets changed",
+            "recalc_requested": "Recalculation of open ticket targets started",
+            "recalculated": "Targets of open tickets recalculated"
           },
           "playbook": {
             "saved": "First-line playbook saved"
@@ -4151,7 +4230,8 @@
           "tag": {
             "created": "Tag created",
             "updated": "Tag changed",
-            "deleted": "Tag deleted"
+            "deleted": "Tag deleted",
+            "merged": "Tags merged"
           },
           "rule": {
             "created": "Automation rule created",
@@ -4371,7 +4451,16 @@
             "import_interrupted": "Knowledge base import interrupted",
             "import_item_processed": "Import material processed",
             "media_imported": "Image quarantine entry created",
-            "help_site_changed": "Space help site changed"
+            "help_site_changed": "Space help site changed",
+            "api_spec_uploaded": "API specification uploaded",
+            "api_spec_published": "API documentation published",
+            "site_domain_changed": "Knowledge site domain changed",
+            "site_domain_checked": "Knowledge site domain checked",
+            "release_text_corrected": "Published release text corrected",
+            "redirect_added": "Old help address added",
+            "redirect_deleted": "Old help address deleted",
+            "space_archived": "Knowledge base archived",
+            "space_restored": "Knowledge base restored from the archive"
           },
           "channel": {
             "account_created": "Channel connected",
@@ -4426,6 +4515,9 @@
           }
         },
         "words": {
+          "description": "Description",
+          "tickets": "Tickets",
+          "fromId": "Previous tag code",
           "role": "Role",
           "source": "Source",
           "isLead": "Line lead",
@@ -4527,7 +4619,18 @@
           "actorType": "Author type",
           "month": "Month",
           "periodFrom": "Period start",
-          "periodTo": "Period end"
+          "periodTo": "Period end",
+          "code": "Code",
+          "parent": "Part of module",
+          "direction": "Direction",
+          "up": "up",
+          "down": "down",
+          "mode": "Mode",
+          "merge": "add to",
+          "replace": "replace",
+          "screen": "settings screen",
+          "checked": "Checked",
+          "requestedBy": "Started by"
         },
         "group": "Section",
         "allGroups": "All sections",
@@ -4571,7 +4674,6 @@
         "intro": "First response and resolution targets by priority, support working hours and holidays. Targets count only working time unless round-the-clock counting is chosen for a priority.",
         "saveCalendar": "Save working hours",
         "saveHolidays": "Save {year}",
-        "savePickup": "Save pickup times",
         "editHolidays": "Enter holidays",
         "summaryDays": "{value, plural, one {# working day} other {# working days}}",
         "summaryMinutes": "{value} min",
@@ -4603,20 +4705,13 @@
         },
         "sales": {
           "title": "Sales first response",
-          "intro": "How many working minutes sales have for the first response to a ticket in the sales line. Live chat and callbacks keep their own deadlines.",
-          "field": "Minutes, 1 to 480",
-          "hint": "Default: {minutes} min.",
-          "save": "Save sales deadline"
+          "intro": "How many working minutes sales have for the first response to a ticket in the sales line. Live chat and callbacks keep their own deadlines."
         },
         "save": "Save",
         "done": {
           "policy": "Targets saved",
           "calendar": "Working hours saved",
           "holidays": "Holidays and special days saved",
-          "pickup": "The pick up time is saved",
-          "timings": "Reminder deadlines saved",
-          "sales": "Sales first response deadline saved",
-          "waitGame": "Mini game setting saved",
           "category": "Category targets saved"
         },
         "errors": {
@@ -4624,7 +4719,8 @@
           "invalid_input": "Check the values: minutes and days above zero, the end of a working day after its start, holiday dates of this year without repeats",
           "holidaysLine": "Line {line}: no date of this year, hours not in the HH:MM-HH:MM form, or the day is listed twice. Nothing was saved, fix the line.",
           "stale_session": "Changing settings needs a sign-in no older than 15 minutes.",
-          "sla_order": "The first response cannot be later than the resolution time."
+          "sla_order": "The first response cannot be later than the resolution time.",
+          "firstRange": "Enter from 1 minute to 168 hours."
         },
         "days7": {
           "0": "Sunday",
@@ -4644,7 +4740,6 @@
         "resolutionOf": "{priority}: resolution time",
         "resolutionKindOf": "{priority}: resolution time unit",
         "savePolicies": "Save deadlines",
-        "unsaved": "There are unsaved changes",
         "preview": {
           "title": "Deadline check",
           "intro": "The deadlines a ticket created at this time would get with the values above. Nothing is saved.",
@@ -4653,7 +4748,14 @@
           "first": "First response",
           "resolution": "Resolution",
           "order": "First response is later than resolution",
-          "unavailable": "Check the values in the fields: no deadline can be calculated from them."
+          "unavailable": "Check the values in the fields: no deadline can be calculated from them.",
+          "category": "Client",
+          "common": "No category targets"
+        },
+        "soon": {
+          "title": "Approaching deadline",
+          "intro": "A deadline is close when less than 20% of its working time is left. The ticket is highlighted in the queue.",
+          "enabled": "Notify the assignee in the portal when the deadline is close"
         },
         "timings": {
           "title": "Reminder and auto-close periods",
@@ -4662,8 +4764,7 @@
           "autocloseResolvedDays": "Close a resolved ticket without confirmation after",
           "autocloseWaitingDays": "Close a ticket waiting for the client after",
           "updateIntervalDays": "Update the client on \"In development\" at least every",
-          "default": "Default {days}",
-          "save": "Save reminder deadlines"
+          "default": "Default {days}"
         },
         "pastYears": "Past years",
         "waitGame": {
@@ -4671,31 +4772,20 @@
           "intro": "Offer seven mini-games while a client waits for a chat reply. Progress stays in the browser. Games send no data and do not change the ticket.",
           "enabled": "Offer the game to clients",
           "seconds": "Offer after this many seconds without a reply",
-          "secondsHint": "From {min} to {max} seconds. Default {value}.",
-          "save": "Save"
+          "secondsHint": "From {min} to {max} seconds. Default {value}."
         },
         "categories": {
           "title": "Targets by client category",
-          "hint": "Organizations of category A-D can have their own first response and resolution targets instead of the common ones. Empty fields of a priority mean the common target (shown in grey). The clock mode and working hours are common. New values apply to new calculations: an open ticket's due times change at its next event.",
           "category": "Category {category}",
-          "first": "First response, minutes",
-          "unit": "Resolution in",
           "own": "Own category target",
           "inherits": "Common target",
-          "save": "Save category {category}"
+          "save": "Save category {category}",
+          "both": "Fill in both the first response and the resolution, or leave both empty.",
+          "refused": "Category targets were not saved. Check the marked priorities."
         },
         "ui": {
-          "nav": "SLA settings sections",
-          "terms": "SLA targets",
-          "schedule": "Schedule",
-          "exceptions": "Holidays",
-          "categories": "Categories",
-          "processing": "Handling",
-          "chat": "Chat",
           "saved": "Saved targets",
           "edit": "Edit targets",
-          "sales": "Sales",
-          "reminders": "Reminders",
           "revert": "Discard changes",
           "checking": "Calculating deadlines",
           "previewHint": "Uses the targets above and the saved schedule. Time zone",
@@ -4730,10 +4820,85 @@
             "list": "Correct the date format in the list.",
             "limit": "Up to 60 dates of each type per year."
           }
+        },
+        "recalc": {
+          "title": "Targets of open tickets",
+          "text": "After you change the schedule or holidays, open tickets keep their old deadlines until their next event. Here you can move them to the new schedule at once. The promised minutes and days stay the same, and breach marks remain.",
+          "link": "Recalculate targets of open tickets",
+          "check": "Check tickets",
+          "checking": "Checking",
+          "run": "Recalculate",
+          "nothing": "Nothing to recalculate. Open tickets checked: {count}.",
+          "changed": "Tickets whose deadline will change: {changed}. Open tickets checked: {checked}.",
+          "late": "Tickets whose new deadline has already passed: {count}. They will be marked as breached; assignees and line leads will be notified.",
+          "more": "The first {count} tickets were checked. The recalculation covers all open tickets.",
+          "started": "Recalculation started. It usually takes a few minutes. Press “Check tickets” to see the result.",
+          "confirm": "Recalculate ticket deadlines?",
+          "confirmText": "Deadlines will change on tickets: {count}. The previous deadlines cannot be restored with one button.",
+          "close": "Close"
+        },
+        "tabs": {
+          "label": "Target sections",
+          "terms": "Targets",
+          "calendar": "Working hours",
+          "lines": "Lines and channels",
+          "reminders": "Reminders and auto-close"
+        },
+        "numbers": {
+          "minutes": "Working minutes",
+          "hours": "Working hours",
+          "hint": "From {min} to {max}. Default: {value}.",
+          "range": "Enter a whole number from {min} to {max}.",
+          "invalid": "Nothing was saved. Check the marked fields.",
+          "saved": "Changes saved"
+        },
+        "live": {
+          "title": "First response in live chat",
+          "intro": "How long an agent has for the first response after the chat is assigned. Once the chat becomes a regular ticket, the priority target applies."
+        },
+        "callback": {
+          "title": "Callback after a missed call",
+          "intro": "How long there is to call back. A call outside working hours waits for the start of the working day."
+        },
+        "unidentified": {
+          "title": "Tickets in “Unidentified”",
+          "intro": "How long there is to link such a ticket to an organization or close it. Customer targets start after it is linked."
+        },
+        "targets": {
+          "title": "On-time goals",
+          "text": "The share of tickets without a breach; the pilot summary compares with it. A whole number from {min} to 100.",
+          "first": "First response on time, %",
+          "resolution": "Resolution on time, %",
+          "error": "Enter a whole number from 80 to 100."
         }
       },
       "templates": {
         "title": "Reply templates",
+        "variables": {
+          "insert": "Insert variable",
+          "into": "Field:",
+          "hint": "The portal replaces a variable with the ticket data. After the | sign you can write a fallback for when there is no data.",
+          "wrong": "There is no such variable:",
+          "names": {
+            "client_name": "Client name",
+            "ticket_number": "Ticket number",
+            "ticket_title": "Ticket subject",
+            "staff_name": "Staff member name",
+            "org_name": "Organization"
+          },
+          "spare": {
+            "ru": "коллега",
+            "uz": "hamkasb",
+            "en": "there"
+          },
+          "sample": {
+            "client_name": "Aziza Karimova",
+            "ticket_number": "SUP-1024",
+            "ticket_title": "The invoice does not print",
+            "staff_name": "Kamila",
+            "org_name": "ACME"
+          }
+        },
         "intro": "Type the code in the reply field and press Enter. Staff can review the reply in the ticket language before sending it.",
         "shortcut": "Code after \"/\"",
         "shortcutHint": "Latin letters, digits and hyphens, up to 40 characters. For example: greet.",
@@ -4771,6 +4936,7 @@
         "errors": {
           "forbidden": "Templates are kept by the portal administrator.",
           "invalid_input": "Check the code, name and Russian text.",
+          "template_variable": "There is no such variable: {variable}. Pick one with the \"Insert variable\" button.",
           "shortcut_taken": "Another template already has this code.",
           "stale_session": "Sign in again: templates can be changed within 15 minutes of signing in.",
           "not_found": "Template not found. Refresh the page and try again.",
@@ -4821,6 +4987,7 @@
           "bodyPlaceholder": "Enter the reply for the client",
           "used": "Insert into a reply",
           "codeExample": "/delivery",
+          "sample": "Sample values are shown in place of the variables.",
           "invalidCode": "Check the shortcut. Use Latin letters, digits and hyphens."
         }
       },
@@ -4856,6 +5023,8 @@
           "intro": "For a P1 ticket awaiting its first reply, the on-call team gets one alert at any hour.",
           "emails": "On-call addresses",
           "emailsHint": "Up to 20 addresses, separated by commas or new lines.",
+          "watchEmails": "Who to tell about administrator actions",
+          "watchEmailsHint": "Role changes, access resets, audit log exports, tokens, secrets and important settings. Up to 20 addresses. If the list is empty, the on-call staff get the messages. Previous recipients are told when the list changes.",
           "chat": "Telegram chat number",
           "chatHint": "A number like -1001234567890 or a channel name like @smartup_duty.",
           "bot": "Who sends",
@@ -4915,6 +5084,7 @@
           "choose": "Select one of the remaining addresses to show to customers.",
           "limit": "The list can contain up to 20 addresses.",
           "emails": "Check each on-call email address for a name and domain.",
+          "watchEmails": "Check the addresses that receive messages about administrator actions.",
           "support": "Check the support address and the address shown to customers.",
           "oncall": "Check the chat ID and bot details. If you changed the token, enter it again.",
           "test": "Could not confirm that the test email was sent. Check your mail settings."
@@ -5082,6 +5252,20 @@
         "usage": "{count, plural, =0 {no tickets} one {# ticket} other {# tickets}}",
         "name": "Name",
         "color": "Color",
+        "description": "When to use",
+        "descriptionHint": "Optional, up to 200 characters. Staff see this hint when choosing a tag.",
+        "fresh": "New",
+        "merge": {
+          "open": "Merge",
+          "title": "Merge the tag \"{name}\" with another one",
+          "to": "Tag to keep",
+          "choose": "Choose a tag",
+          "submit": "Merge tags",
+          "rule": "Rule",
+          "macro": "Macro",
+          "used": "The tag is named in rules or macros. Replace it there first, then merge the tags.",
+          "text": "{count, plural, =0 {No tickets have this tag.} one {# ticket will get the chosen tag.} other {# tickets will get the chosen tag.}} The tag \"{name}\" will be deleted and cannot be restored."
+        },
         "save": "Save",
         "delete": "Delete tag",
         "deleteText": "{count, plural, =0 {The tag is not on any ticket.} one {The tag will be removed from # ticket.} other {The tag will be removed from # tickets.}} This cannot be undone.",
@@ -5103,14 +5287,17 @@
         "done": {
           "created": "Tag created",
           "saved": "Tag saved",
-          "deleted": "Tag deleted"
+          "deleted": "Tag deleted",
+          "merged": "Tags merged"
         },
         "errors": {
           "forbidden": "Tags are changed by the portal administrator.",
           "invalid_input": "Check the name: 1 to 40 characters.",
           "tag_taken": "A tag with this name already exists.",
           "not_found": "Tag not found. It may have been deleted already.",
-          "stale_session": "Sign in again: tags can be changed within 15 minutes of signing in."
+          "stale_session": "Sign in again: tags can be changed within 15 minutes of signing in.",
+          "tag_in_use": "The tag is used in a rule or a macro: replace it there first.",
+          "merge_target": "Choose another tag to merge with."
         },
         "ui": {
           "title": "Ticket tags",
@@ -5133,6 +5320,7 @@
           "all": "All",
           "used": "On tickets",
           "free": "No tickets",
+          "fresh": "New in 7 days",
           "noResults": "Try another name or change your filters.",
           "queue": "Open tickets with tag",
           "show": "Show tag",
@@ -5297,7 +5485,7 @@
           "set_status": "Change status",
           "webhook": "Call webhook",
           "notify_oncall_p1": "Message on-call about P1 (once, until the first response)",
-          "notify_sla_breach": "Notify line leads about a missed deadline",
+          "notify_sla_breach": "Notify the assignee and line leads about a missed deadline",
           "notify_csat_low": "Notify Customer Care about a low rating",
           "link_known_problem": "Link to a known problem",
           "request_code_analysis": "Ask for a code analysis"
@@ -5455,7 +5643,7 @@
             },
             "slaSoon": {
               "name": "Highlight before the deadline",
-              "text": "A ticket is highlighted in the queue when less than {percent}% of its working time is left before the response or resolution deadline."
+              "text": "A ticket is highlighted in the queue when less than {percent}% of its working time is left before the response or resolution deadline. {notice, select, on {The assignee gets a portal notification.} other {The assignee notification is off.}}"
             }
           }
         },
@@ -6895,7 +7083,8 @@
         "team": "Team",
         "tickets": "Tickets",
         "channels": "Channels",
-        "ai": "AI and knowledge"
+        "ai": "AI and knowledge",
+        "portal": "Portal"
       },
       "home": {
         "searchLabel": "Search settings sections",
@@ -6959,7 +7148,8 @@
           "forbidden": "This action is not available to you.",
           "not_found": "Staff member not found. Refresh the page.",
           "invalid_input": "Verifix ID: digits only.",
-          "hrm_taken": "This staff member or Verifix ID is already linked."
+          "hrm_taken": "This staff member or Verifix ID is already linked.",
+          "stale_session": "This action needs a sign-in within the last 15 minutes. Sign in again and retry."
         },
         "ui": {
           "keys": "Keys configured",
@@ -7048,6 +7238,409 @@
         "text": "You have an unsaved edit from {time}.",
         "restore": "Restore",
         "discard": "Discard"
+      },
+      "modules": {
+        "title": "Product modules",
+        "intro": "Customers choose a module when they write a ticket. It also decides which templates, checklists and articles are offered.",
+        "views": {
+          "label": "List view",
+          "active": "Active",
+          "hidden": "Hidden",
+          "untranslated": "Not translated"
+        },
+        "add": "Add module",
+        "upload": "Import file",
+        "download": "Download file",
+        "listLabel": "Product module list",
+        "columns": {
+          "name": "Module",
+          "translations": "Translation",
+          "tickets": "Tickets",
+          "actions": "Actions"
+        },
+        "translated": "complete",
+        "missing": "missing: {languages}",
+        "inside": "Part of “{name}”",
+        "tickets": "Tickets: {count}",
+        "edit": "Edit “{name}”",
+        "movedTo": "\"{name}\": place {place} of {total}",
+        "up": "Move “{name}” up",
+        "down": "Move “{name}” down",
+        "orderHint": "Change the order in the list of active modules without a search",
+        "hide": "Hide",
+        "hideTitle": "Hide the module “{name}”?",
+        "hideText": "It can no longer be chosen in new tickets and articles. It is now used in tickets: {tickets}, templates: {templates}, rules: {rules}. It stays there.",
+        "restore": "Restore",
+        "restoreTitle": "Restore the module “{name}”?",
+        "restoreText": "The module appears in lists again. It is now used in tickets: {tickets}, templates: {templates}, rules: {rules}.",
+        "cancel": "Cancel",
+        "close": "Close",
+        "reauth": "Sign in again",
+        "done": {
+          "created": "Module added",
+          "saved": "Module saved",
+          "hidden": "Module hidden",
+          "restored": "Module restored",
+          "imported": "Catalog imported"
+        },
+        "errors": {
+          "forbidden": "Modules are changed by the portal administrator.",
+          "stale_session": "Sign in again: modules can be changed within 15 minutes of signing in.",
+          "invalid_input": "Check the marked fields.",
+          "not_found": "Module not found. Refresh the page.",
+          "code_taken": "A module with this code already exists. Check the hidden ones too.",
+          "changed": "The catalog changed after the check. Check the file again."
+        },
+        "empty": {
+          "title": "No modules yet",
+          "text": "Add the first module or import a file. While the list is empty, tickets have no “Module” field.",
+          "hidden": "There are no hidden modules.",
+          "untranslated": "All active modules are translated.",
+          "found": "Nothing found. Change the search."
+        },
+        "form": {
+          "newTitle": "New module",
+          "code": "Code",
+          "codeHint": "As in Smartup: Latin letters, digits and _ . : -. The code cannot be changed later.",
+          "codeFixed": "The code does not change: Smartup, webhooks and articles know the module by it.",
+          "ru": "Name in Russian",
+          "uz": "Name in Uzbek",
+          "en": "Name in English",
+          "nameHint": "Without a translation customers see the Russian name.",
+          "parent": "Part of module",
+          "noParent": "Standalone module",
+          "hiddenParent": "{name} (hidden)",
+          "screens": "Screens in the catalog: {count}. The list comes from the file.",
+          "save": "Save",
+          "create": "Add",
+          "back": "Back to list",
+          "codeError": "Enter a code: Latin letters, digits and _ . : -, up to 100 characters.",
+          "codeTaken": "Another module already uses this code.",
+          "nameError": "Enter the name in Russian, up to 200 characters.",
+          "parentError": "Choose another module: this one is inside the current module or no longer exists."
+        },
+        "file": {
+          "title": "Import file",
+          "intro": "The portal first shows what will change. The catalog stays the same until you press “Import”.",
+          "file": "JSON file",
+          "fileHint": "Up to 900 KB, in the same format as the downloaded file.",
+          "mode": "What to do",
+          "merge": "Add to the catalog",
+          "mergeHint": "Modules are added and updated. Nothing is hidden.",
+          "replace": "Replace the catalog",
+          "replaceHint": "Modules missing from the file are hidden. The order follows the file.",
+          "check": "Check file",
+          "checking": "Checking",
+          "apply": "Import",
+          "result": "What will change",
+          "added": "To add: {count}",
+          "updated": "To change: {count}",
+          "hidden": "To hide: {count}",
+          "same": "Unchanged: {count}",
+          "reordered": "The module order will follow the file.",
+          "nothing": "The catalog already matches the file. There is nothing to import.",
+          "more": "and {count} more",
+          "fields": {
+            "name": "name",
+            "parent": "parent",
+            "screens": "screens",
+            "state": "returns from hidden"
+          },
+          "tooBig": "The file is larger than 900 KB. Import it with the hub modules:import command.",
+          "unreadable": "The file could not be read. Choose it again.",
+          "problems": "The file has errors. The catalog has not changed.",
+          "at": "Record {record}, line {line}: {text}",
+          "problem": {
+            "json": "This is not a JSON file, or it is damaged.",
+            "list": "A list of modules is needed: 1 to 5000 records.",
+            "field": "check the field {field}.",
+            "record": "check the contents of the record.",
+            "duplicate": "the code {module} was already in record {first}.",
+            "parent_missing": "the parent {module} was not found.",
+            "parent_cycle": "the parents of module {module} form a loop."
+          }
+        }
+      },
+      "functions": {
+        "title": "Features",
+        "intro": "What is on in the portal and where to change it. An organization can only turn off what is on for the portal.",
+        "tabsLabel": "View",
+        "tabs": {
+          "portal": "Portal",
+          "orgs": "By organization"
+        },
+        "on": "On",
+        "off": "Off",
+        "modes": {
+          "off": "Off",
+          "shadow": "Shadow: only staff can see it",
+          "per_user": "One vote per user",
+          "per_org": "One vote per organization"
+        },
+        "sensitive": "Important",
+        "sensitiveHint": "When an important feature changes, recipients from «Notifications and mail» get a message.",
+        "needs": "Has no effect while «{name}» is off.",
+        "turnOn": "Turn on",
+        "turnOff": "Turn off",
+        "actionFor": "{action}: {name}",
+        "choose": "How votes are counted",
+        "save": "Save",
+        "open": "Open the setting",
+        "console": "Changed only by a command on the server:",
+        "confirm": {
+          "onTitle": "Turn on «{name}»?",
+          "offTitle": "Turn off «{name}»?",
+          "offText": "The feature will stop working for all organizations.",
+          "cancel": "Cancel",
+          "close": "Close"
+        },
+        "done": "Saved.",
+        "errors": {
+          "stale_session": "This action needs a sign-in within the last 15 minutes.",
+          "forbidden": "This feature is changed elsewhere.",
+          "invalid_input": "The feature was not changed. Refresh the page and try again."
+        },
+        "reauth": "Sign in again",
+        "groups": {
+          "team": "Staff",
+          "clients": "Clients",
+          "ai": "AI and knowledge",
+          "calls": "Calls and voice",
+          "contacts": "Outbound calls",
+          "retention": "Retention periods"
+        },
+        "server": {
+          "title": "Server settings",
+          "intro": "Set on the server; only the state is shown here. Keys and addresses are not shown.",
+          "search": "Search",
+          "mail": "Mail",
+          "files": "Files",
+          "antivirus": "Antivirus",
+          "vectors": "Search by meaning",
+          "telegram": "Telegram bot",
+          "botCheck": "Robot check",
+          "replies": "Replies by email",
+          "verifix": "Verifix",
+          "model": "AI model key",
+          "modelNote": "Known only to the background process",
+          "connected": "Connected",
+          "stub": "Test mode",
+          "none": "Not connected",
+          "postgres": "By the database",
+          "typesense": "Typesense"
+        },
+        "orgs": {
+          "name": "Organization",
+          "ai": "AI processing",
+          "chat": "Chat",
+          "survey": "Rating survey",
+          "portalOff": "Off for the portal",
+          "tableLabel": "Features by organization",
+          "hint": "Changed on the organization card, «Settings» tab.",
+          "empty": "There are no active organizations yet.",
+          "prev": "Back",
+          "next": "Next"
+        },
+        "items": {
+          "staffSecondFactor": {
+            "title": "Second factor for staff",
+            "text": "A code from an app when signing in to the workspace. Always on at the production address."
+          },
+          "hrmKpiExport": {
+            "title": "KPI export to Verifix",
+            "text": "On the first day of the month, staff figures for the previous month go to Verifix."
+          },
+          "npsSurvey": {
+            "title": "Rating survey",
+            "text": "Every 90 days the client home page asks whether they would recommend Smartup."
+          },
+          "waitGame": {
+            "title": "Waiting game",
+            "text": "While a client waits for a reply in chat, the portal offers a short game."
+          },
+          "carePilot": {
+            "title": "Client retention",
+            "text": "Customer Care works on cases for pilot organizations. An administrator always sees the section."
+          },
+          "carePrevention": {
+            "title": "Early signs of churn",
+            "text": "The portal watches licences, sign-ins or inactive days of pilot organizations."
+          },
+          "ideaVotes": {
+            "title": "Counting votes for ideas",
+            "text": "One vote per user or one vote per organization."
+          },
+          "aiFirstLine": {
+            "title": "Tez answers first",
+            "text": "Tez looks at a new ticket first. The ticket text without names and contacts goes to the model if the organization allowed AI processing."
+          },
+          "aiTriage": {
+            "title": "Triage suggestions",
+            "text": "The model suggests the module, type and subject to a staff member. The client does not see them."
+          },
+          "aiNewOrgs": {
+            "title": "AI processing for new organizations",
+            "text": "An organization created by a Smartup sign-in gets AI processing at once. Consent is recorded separately."
+          },
+          "aiFree": {
+            "title": "Free answers by Tez",
+            "text": "In shadow mode the answer is written and checked but only staff can see it."
+          },
+          "aiActions": {
+            "title": "Data lookup by Tez",
+            "text": "Tez can look up the author’s ticket statuses, known problems and support hours. It cannot change anything."
+          },
+          "aiCandidates": {
+            "title": "Solution candidates",
+            "text": "The model reads closed tickets of organizations with AI processing and suggests new solutions for the knowledge base."
+          },
+          "kbAnswer": {
+            "title": "AI answers in help",
+            "text": "The model builds an answer to a help question from published articles and links to them."
+          },
+          "kbClarify": {
+            "title": "Clarifying question in help",
+            "text": "If a question is unclear, help asks one clarifying question."
+          },
+          "kbAuthoring": {
+            "title": "AI for article authors",
+            "text": "Quality checks and article drafts with the model. The article text goes to the model."
+          },
+          "callRecording": {
+            "title": "Call recording",
+            "text": "The portal stores links to call recordings. A PBX voice message warns the client."
+          },
+          "callTranscription": {
+            "title": "Transcripts of calls and voice messages",
+            "text": "A staff member can get the text of a recording. The audio file goes to the transcriber."
+          },
+          "voiceAuto": {
+            "title": "Automatic voice transcripts",
+            "text": "A voice message from a channel becomes text without a click."
+          },
+          "contacts": {
+            "title": "Contacts and outbound calls",
+            "text": "The section for calling clients: tasks, scripts, checklists."
+          },
+          "contactsOperators": {
+            "title": "Outbound calls for support lines",
+            "text": "The section is open to the first and second lines and sales, not only Customer Care."
+          },
+          "contactsCampaigns": {
+            "title": "Call campaigns",
+            "text": "A lead starts calls to a list of organizations."
+          },
+          "contactsDial": {
+            "title": "Real calls to clients",
+            "text": "The portal dials the client number through the PBX."
+          },
+          "contactsAnalysis": {
+            "title": "Conversation analysis by the model",
+            "text": "The model checks training conversation recordings."
+          },
+          "contactsTranscription": {
+            "title": "Transcripts for conversation analysis",
+            "text": "A conversation recording becomes text before the check."
+          },
+          "retentionAttachments": {
+            "title": "Deleting attachments by age",
+            "text": "Ticket files are deleted a year after the ticket is closed. They cannot be restored."
+          },
+          "retentionTickets": {
+            "title": "Deleting tickets by age",
+            "text": "Tickets are deleted three years after the contract ends. They cannot be restored."
+          }
+        }
+      },
+      "system": {
+        "title": "System status",
+        "intro": "Portal readings at {at}. Refresh the page to see new ones.",
+        "refresh": "Refresh",
+        "good": "Working",
+        "bad": "Needs attention",
+        "unknown": "No data",
+        "worker": {
+          "title": "Background process",
+          "beat": "Last mark: {at}",
+          "none": "No marks. Mail, deadlines and rules do not run until the process is started."
+        },
+        "jobs": {
+          "title": "Background jobs",
+          "waiting": "Waiting: {count}",
+          "oldest": "The oldest has waited {minutes} min",
+          "failedNone": "All jobs succeeded in the last 24 hours.",
+          "failedTitle": "Failed in the last 24 hours",
+          "name": "Job",
+          "count": "Times",
+          "last": "Last failure"
+        },
+        "outbox": {
+          "title": "Mail and messages",
+          "queued": "In the queue: {count}",
+          "failed": "Not sent in 24 hours: {count}",
+          "lag": "Delay: {minutes} min",
+          "open": "Open the mail queue"
+        },
+        "backups": {
+          "title": "Backups",
+          "dump": "Nightly backup",
+          "base": "Base backup",
+          "wal": "Database log archive",
+          "archiveOff": "The archive is off",
+          "never": "No marks",
+          "stale": "Out of date"
+        },
+        "search": {
+          "title": "Search",
+          "postgres": "Runs on the database",
+          "queue": "Waiting to be indexed: {count}, delay {minutes} min",
+          "dropped": "Not indexed: {count}"
+        },
+        "hosts": {
+          "title": "Servers",
+          "none": "No server marks. The hub-host-watch timer sets them.",
+          "disk": "Disk",
+          "mem": "Memory",
+          "cpu": "CPU",
+          "marked": "Mark: {at}"
+        },
+        "alerts": {
+          "title": "Latest alerts to on-call staff",
+          "none": "No alerts this week.",
+          "signal": "Alert",
+          "sent": "Sent"
+        },
+        "codes": {
+          "jobs_failed": "Background jobs failed",
+          "outbox_failed": "Mail and messages not sent",
+          "outbox_lag": "Outgoing messages are stuck",
+          "inbound_stuck": "Incoming mail is waiting",
+          "staff_signin_failures": "Many failed staff sign-ins",
+          "infected_files": "Infected files found",
+          "archive_failing": "The database archive is failing",
+          "inbound_held": "Mail held by the rate limit",
+          "unidentified_flood": "A flood of mail from unknown addresses",
+          "automation_dropped": "An event was dropped by the rules",
+          "builtin_rule_inactive": "A built-in rule is inactive",
+          "automation_lag": "Rules are lagging",
+          "backup_stale": "A backup is out of date",
+          "search_unavailable": "Search is unavailable",
+          "search_lag": "The search index is lagging",
+          "search_drift": "The search index differs from the database",
+          "search_isolation": "Search returned a foreign record",
+          "host_pressure": "The server is short of resources",
+          "host_mark_stale": "The server stopped reporting",
+          "broadcast_stuck": "A broadcast is stuck",
+          "cdn_purge_failed": "The help cache was not purged",
+          "whatsapp_spend": "WhatsApp spending is near the limit",
+          "channel_inbound_failed": "A channel message was not processed",
+          "telegram_backlog": "Telegram has a backlog",
+          "telegram_privacy": "The bot sees too much in groups",
+          "pbx_silent": "No events from the PBX",
+          "kb_answer_failing": "AI answers in help are failing",
+          "archive_off": "The database archive is off",
+          "domain_cert": "A base domain certificate is expiring"
+        }
       }
     },
     "queues": {
@@ -7320,7 +7913,7 @@
       },
       "triageStart": "Triage one by one",
       "soon": {
-        "lead": "{count, plural, one {# ticket will breach} other {# tickets will breach}} the deadline in the next {minutes} minutes.",
+        "lead": "{count, plural, one {# ticket is} other {# tickets are}} close to the deadline.",
         "start": "Start with",
         "and": "and",
         "show": "Sort by deadline"
@@ -7422,7 +8015,7 @@
         "webhook": "webhook called",
         "unchanged": "no changes",
         "notify_oncall_p1": "P1 message sent to on-call",
-        "notify_sla_breach": "missed deadline notification sent to line leads",
+        "notify_sla_breach": "missed deadline notification sent to the assignee and line leads",
         "notify_csat_low": "rating {to} notification sent to Customer Care",
         "link_known_problem": "linked to known problem {to}",
         "request_code_analysis": "code analysis asked for"
@@ -7449,7 +8042,8 @@
       "ruleActionFailed": "{name}: not done",
       "dueKinds": {
         "first_response": "first response",
-        "resolution": "resolution"
+        "resolution": "resolution",
+        "pickup": "pick up"
       },
       "lines": {
         "l1": "First line",
@@ -7682,7 +8276,8 @@
           "open": "Template",
           "list": "Reply templates",
           "empty": "No template with this code or name",
-          "fallback": "The template was inserted in Russian: there is no translation for the ticket language."
+          "fallback": "The template was inserted in Russian: there is no translation for the ticket language.",
+          "untranslated": "no translation"
         },
         "sendNext": "Send and next",
         "saveNoteNext": "Save and go to next",
@@ -9123,7 +9718,7 @@
         "liveNote": "All accessible queues, independent of the period. Groups can overlap.",
         "unassigned": "Unassigned",
         "waiting": "Waiting for staff",
-        "soon": "Due in under 30 min",
+        "soon": "Deadline is close",
         "breached": "Overdue",
         "compare": "Compare 28 complete days",
         "previous": "Compared with {range}",
@@ -9162,6 +9757,7 @@
         "site": "Site",
         "portal": "Portal",
         "widget": "Widget",
+        "agent": "Workspace",
         "searchNote": "Logged searches across all lines. Leaving without a response does not confirm success.",
         "registry": "Inventory",
         "rules": "Ticket procedures",
@@ -9227,7 +9823,7 @@
         "firstResponseSla": "First response on time",
         "resolutionSla": "Resolution on time",
         "slaOf": "{ok} of {total}",
-        "slaHint": "SLA compliance: the share of tickets without a breach mark among those whose outcome is already known. First response: answered or the deadline has passed. Resolution: resolved or the deadline has passed; tickets waiting for the client and merged duplicates are not counted.",
+        "slaHint": "SLA compliance: the share of tickets without a breach among those whose outcome is already known. First response: answered or the deadline has passed. Resolution: resolved or the deadline has passed; tickets waiting for the client and merged duplicates are not counted.",
         "firstResponseTime": "Time to first response",
         "resolutionTime": "Time to resolution",
         "average": "Average",
@@ -9574,12 +10170,9 @@
           "stage2": "Outside the portal via Telegram {telegram}, questions with a ready answer {ready}: by the rule of decision 83, stage 2 first.",
           "owner": "The hint only names the result of the rule: the owner records the numbers and the choice in the decision log."
         },
-        "resolutionTarget": {
-          "label": "\"Resolved on time\" target, %",
-          "save": "Save target",
-          "hint": "A whole number from {min} to 100. Smartup strategy: 90% in the first half of 2027, 95% from the second half.",
-          "invalid": "The target was not saved: enter a whole number from {min} to 100.",
-          "saved": "Target saved. The summary compares resolved on time with the new target."
+        "targets": {
+          "text": "The goals for first response and resolution on time are set together with the targets:",
+          "link": "Targets and working hours"
         }
       },
       "explain": "How it is counted",
@@ -9627,6 +10220,14 @@
         "clients": "Clients",
         "staff": "Staff",
         "trend": "Trend"
+      },
+      "pickup": {
+        "title": "Picked up in time",
+        "hint": "Handovers of the period that the line picked up or failed to pick up. The deadline is set at handover; those still waiting are not counted.",
+        "line": "Line",
+        "total": "Handovers",
+        "percent": "Picked up in time",
+        "missed": "Not picked up in time"
       },
       "breaches": {
         "linesTitle": "Deadlines by line",
@@ -10090,13 +10691,16 @@
           "reviewer": "Follow-up check",
           "none": "Nobody to choose: the space has no other staff member with the reviewer level.",
           "choose": "Choose a staff member"
-        }
+        },
+        "done": "Done: {count}"
       },
       "archive": {
         "hint": "Clients do not see an archived solution; the old link says it no longer applies.",
-        "confirm": "Yes, remove from the portal",
+        "confirm": "Yes, archive",
         "submit": "Archive",
-        "done": "Solution archived."
+        "done": "Solution archived.",
+        "question": "Take the article off the portal? Clients will stop seeing it.",
+        "cancel": "Cancel"
       },
       "translations": {
         "tabsLabel": "Solution languages",
@@ -10184,7 +10788,11 @@
         "bound": "The signature is linked to the solution.",
         "unbound": "The signature is unlinked.",
         "taken": "This signature is already linked to solution {number}. Unlink it there first.",
-        "invalid": "Enter an error code or text."
+        "invalid": "Enter an error code or text.",
+        "actions": "Actions",
+        "unbindQuestion": "Unlink it? The hint for this error will stop showing this solution.",
+        "cancel": "Cancel",
+        "failed": "Not saved. Refresh the page and try again."
       },
       "untrusted": {
         "title": "Text from a candidate: check every finding",
@@ -10220,7 +10828,37 @@
       "expired": "overdue",
       "periodLabel": "Metrics for the period",
       "periodNote": "Numbers in both tables are for the period: {period}. Choose the period in the filters below.",
-      "noMetrics": "No data: reviewer level in the article space is required"
+      "noMetrics": "No data: reviewer level in the article space is required",
+      "plan": {
+        "title": "Owner and dates",
+        "owner": "Article owner",
+        "noOwner": "Not assigned",
+        "ownerSave": "Change",
+        "verifyHint": "Ask the owner to check the article against the product. The task appears in their \"My tasks\".",
+        "verify": "Request a check",
+        "needsReview": "Waiting for a check",
+        "archive": "Archive on a date",
+        "archiveOn": "Removal day",
+        "replacedBy": "Replacement article",
+        "replacedHint": "The number is optional. With a replacement the old address leads to the new article.",
+        "archiveSave": "Set the date",
+        "archiveClear": "Clear the date",
+        "archiveSet": "The article is archived on {date}.",
+        "archiveSetReplaced": "The article is archived on {date}, article No. {number} opens instead.",
+        "done": {
+          "owner": "The owner is changed.",
+          "verify": "The owner got the task.",
+          "verifySame": "Nothing changed: the article is already waiting for a check or is not published yet.",
+          "archive": "The archive date is set.",
+          "archiveClear": "The archive date is cleared."
+        },
+        "errors": {
+          "forbidden": "You do not have permission for this.",
+          "invalid_input": "Not saved. You need a future day, another article number and a person with the author level.",
+          "not_found": "The article is not found or already archived.",
+          "conflict": "The article has changed. Refresh the page."
+        }
+      }
     },
     "ideas": {
       "title": "Ideas",
@@ -11395,7 +12033,10 @@
         "existing": "This tag already exists: it is ticked",
         "errorConflict": "A tag with this name already exists",
         "errorForbidden": "You do not have permission for this action",
-        "errorInvalid": "The tag was not saved. Check the name (1 to 60 characters) or choose another one"
+        "errorInvalid": "The tag was not saved. Check the name (1 to 60 characters) or choose another one",
+        "deleted": "Tag deleted",
+        "notFound": "No matching tags",
+        "cancel": "Cancel"
       },
       "spaces": {
         "nav": "Knowledge base spaces",
@@ -11441,16 +12082,36 @@
         "reauth": "Sign in again",
         "save": "Save",
         "create": {
-          "title": "New space",
-          "hint": "Only an administrator creates a new space.",
-          "code": "Code",
-          "codeHint": "Latin letters, starting with a letter: 2 to 40 characters, letters, digits and underscore.",
-          "submit": "Create space"
+          "title": "New knowledge base",
+          "submit": "Create",
+          "otherLanguages": "Name in other languages",
+          "steps": {
+            "name": "What is it called",
+            "audience": "Who reads it",
+            "kind": "What is inside",
+            "address": "Address (optional)"
+          },
+          "audienceText": {
+            "public": "The help site is open without sign-in. Two people review an article before it is published.",
+            "clients": "Clients see the articles in their account after signing in.",
+            "internal": "For the team only, clients never see it."
+          },
+          "kinds": {
+            "help": "Articles",
+            "api": "API documentation"
+          },
+          "kindText": {
+            "help": "Guides, answers and policies.",
+            "api": "Methods are built from an OpenAPI file. Regular articles can sit next to them."
+          },
+          "addressHint": "Latin letters, digits and a hyphen. If you skip it, we build the address from the name. You can connect your own domain later in the space settings."
         },
         "settings": {
           "title": "Name and audience",
           "audience": "Who can see",
-          "audienceFixed": "The audience of this space cannot be changed now: public articles come in later versions."
+          "audienceFixed": "The audience of this space cannot be changed now: public articles come in later versions.",
+          "description": "Tagline",
+          "descriptionIn": "Tagline, {language}"
         },
         "roleLevels": {
           "title": "Levels by role",
@@ -11507,7 +12168,10 @@
           "empty": "The section has no articles yet.",
           "unpublished": "Not published",
           "untitled": "Untitled article",
-          "back": "Back to the space"
+          "back": "Back to the space",
+          "placeOf": "Position: {name}",
+          "placeSet": "Set position: {name}",
+          "place": "Set"
         },
         "done": {
           "spaceCreated": "The space is created.",
@@ -11517,7 +12181,9 @@
           "sectionSaved": "The section is saved.",
           "sectionMoved": "The section is moved.",
           "sectionDeleted": "The section is deleted.",
-          "articleMoved": "The article is moved."
+          "articleMoved": "The article is moved.",
+          "spaceArchived": "The knowledge base has been archived.",
+          "spaceRestored": "The knowledge base has been restored."
         },
         "errors": {
           "stale_session": "Sign in again to make this change.",
@@ -11526,7 +12192,7 @@
           "invalid_section": "Check the name and the parent: nothing was saved. A section cannot be deeper than three levels.",
           "not_found": "Not found: the page may have changed. Refresh it.",
           "conflict_space": "The audience cannot be narrowed: the space has articles visible more widely.",
-          "exists": "A space with this code already exists.",
+          "exists": "This address is taken. Choose another one.",
           "conflict_section": "The section cannot be deleted: it has articles or nested sections.",
           "duplicate_section": "A section with this name already exists at this level: nothing was saved."
         },
@@ -11554,7 +12220,27 @@
             "not_found": "The space was not found.",
             "conflict_space": "The space has already changed: refresh the page."
           },
-          "reauth": "Sign in again"
+          "reauth": "Sign in again",
+          "preset": "Who checks an article before publishing",
+          "customize": "Customize steps and roles",
+          "presets": {
+            "none": {
+              "title": "No review",
+              "hint": "An employee with publishing rights publishes their own article."
+            },
+            "one": {
+              "title": "One review",
+              "hint": "Another employee approves the article."
+            },
+            "two": {
+              "title": "Two reviews",
+              "hint": "First a reviewer, then Customer Care. The author does not publish alone."
+            },
+            "custom": {
+              "title": "Custom settings",
+              "hint": "The steps and roles from “Customize steps and roles” apply."
+            }
+          }
         },
         "helpSite": {
           "title": "Separate help site",
@@ -11588,7 +12274,73 @@
             "stale_session": "Sign in again to make this change.",
             "invalid_input": "Check the address and colour: nothing was saved. The space must be visible to everyone.",
             "not_found": "Not found: the page may have changed. Refresh it."
+          },
+          "look": {
+            "blocks": "What to show on the home page",
+            "block": {
+              "sections": "Sections",
+              "popular": "Popular",
+              "releases": "What is new",
+              "ask": "Create a request"
+            },
+            "links": "Footer links",
+            "linksHint": "One per line: label, space, https address. Up to six links."
           }
+        },
+        "domain": {
+          "title": "Your own domain",
+          "intro": "The site opens at your address. You need a company subdomain and one record in Cloudflare.",
+          "label": "Domain",
+          "hint": "A subdomain only, for example docs.example.com. No https and no path.",
+          "connect": "Connect",
+          "check": "Check",
+          "remove": "Remove domain",
+          "removeQuestion": "Remove the domain? The site goes back to the portal address and links to the domain stop working.",
+          "cancel": "Cancel",
+          "reauth": "Sign in again",
+          "checkedOn": "Checked on {date}",
+          "record": {
+            "type": "Type",
+            "name": "Name",
+            "target": "Target",
+            "proxy": "Proxy",
+            "proxyOn": "on (orange cloud)"
+          },
+          "status": {
+            "dns": "Waiting for the record",
+            "certificate": "Waiting for the certificate",
+            "active": "Working",
+            "error": "Not responding"
+          },
+          "next": {
+            "dns": "Create the record in Cloudflare and press \"Check\".",
+            "certificate": "The record is found, the certificate is being issued. Check again in a minute.",
+            "active": "The site is open at this address. Old portal links lead here.",
+            "error": "Something other than the portal answers at this address. Check the record: name, target and proxy."
+          },
+          "done": {
+            "saved": "The domain is saved. Now create the record.",
+            "removed": "The domain is removed.",
+            "checked": "The domain is checked."
+          },
+          "errors": {
+            "taken": "This domain belongs to another space.",
+            "forbidden": "Only the space manager can change the domain.",
+            "stale_session": "Sign in again to make this change.",
+            "invalid_input": "Check the domain: a subdomain without https, a port or a path.",
+            "conflict": "The domain changed during the check. Check again."
+          }
+        },
+        "archive": {
+          "title": "Archive",
+          "label": "Archived",
+          "state": "The knowledge base has been archived since {date}. Only a portal administrator and its manager see it.",
+          "hint": "The knowledge base, its articles, site and search will stop opening for clients, visitors, Tez and staff. Articles and history are kept, and the base can be restored.",
+          "restoreHint": "After restoring, everything opens for the same readers again. Articles do not need to be published again.",
+          "submit": "Archive",
+          "question": "{count, plural, =0 {Archive the knowledge base? It has no articles.} one {Archive the knowledge base? # article will stop opening.} other {Archive the knowledge base? # articles will stop opening.}}",
+          "confirm": "Yes, archive",
+          "restore": "Restore"
         }
       },
       "tasks": {
@@ -11792,7 +12544,9 @@
           "replied": "The reply was added.",
           "resolved": "The comment was closed.",
           "scheduled": "Publication is scheduled for the chosen time.",
-          "scheduledAt": "Publication is scheduled for {time} Tashkent time. Until then clients see the previous version."
+          "scheduledAt": "Publication is scheduled for {time} Tashkent time. Until then clients see the previous version.",
+          "unscheduled": "The scheduled publication is cancelled.",
+          "checked": "The check is closed."
         },
         "errors": {
           "forbidden": "You do not have enough rights in the space of this article.",
@@ -11813,6 +12567,15 @@
           "decision_need_comment": "You can return the article only with an open comment: comment on the paragraph that needs a fix.",
           "decision_next_reviewer": "This is not the last step: choose the next reviewer from the list.",
           "decision_customer_data": "On the last step of a public space, confirm that the article has no client data."
+        },
+        "unschedule": {
+          "submit": "Cancel the date",
+          "hint": "The version goes back to approved. You can publish it now or pick another day."
+        },
+        "followUp": {
+          "title": "Check after an urgent edit",
+          "hint": "The article is already published. Read it and confirm it is correct. If you find a mistake, open the editor and fix it.",
+          "submit": "Checked"
         }
       },
       "review": {
@@ -11955,7 +12718,9 @@
           "dirty": "There are unsaved changes",
           "defaultHint": "This is the default template: it cannot be deleted.",
           "delete": "Delete template",
-          "deleteConfirm": "Delete the template. Articles created from it will not change."
+          "deleteConfirm": "Yes, delete",
+          "deleteQuestion": "Delete the template? Articles created from it stay the same.",
+          "deleteCancel": "Cancel"
         },
         "done": {
           "created": "Template created. Change the text and save it.",
@@ -12011,7 +12776,15 @@
         "added": "Unpublished changes",
         "step": "Create a draft",
         "audience": "After publication, article and space settings determine who can read it.",
-        "internal": "Only staff will see the published article."
+        "internal": "Only staff will see the published article.",
+        "panels": {
+          "label": "Article sections",
+          "check": "Review",
+          "properties": "Properties",
+          "history": "History",
+          "links": "Links",
+          "metrics": "Performance"
+        }
       },
       "list": {
         "kb": "Knowledge base",
@@ -12050,7 +12823,9 @@
           "apply": "Show",
           "reset": "Reset filters",
           "needsVerification": "Needs verification",
-          "more": "More filters"
+          "more": "More filters",
+          "tag": "Tag",
+          "module": "Module"
         },
         "empty": {
           "title": "No articles yet",
@@ -12074,12 +12849,7 @@
         },
         "verification": "Needs verification",
         "expired": "overdue",
-        "noDate": "No date",
-        "tabs": {
-          "label": "Articles and solutions",
-          "articles": "Articles",
-          "solutions": "Solutions"
-        }
+        "noDate": "No date"
       },
       "reusable": {
         "kb": "Knowledge base",
@@ -12150,8 +12920,10 @@
           }
         },
         "archive": {
-          "confirm": "Archive the block. It can no longer be inserted into new articles.",
-          "submit": "Archive"
+          "confirm": "Yes, archive",
+          "submit": "Archive",
+          "question": "Archive the block? It can no longer be inserted into new articles.",
+          "cancel": "Cancel"
         },
         "done": {
           "created": "Block created. Write the text and save the draft.",
@@ -12537,7 +13309,7 @@
       },
       "comments": {
         "nav": "Client comments",
-        "title": "Client comments",
+        "title": "Customer feedback",
         "kb": "Knowledge base",
         "intro": "Client comments on articles are awaiting review. Once published, clients see a comment in the portal without the name of the author organization. Links in a comment lead to external sites: check them before publishing.",
         "empty": "No comments awaiting review.",
@@ -12566,12 +13338,14 @@
           "conflict": "A decision on this comment has already been made.",
           "invalid_input": "Check the reason: up to {max} characters."
         },
-        "limit": "The first {count} are shown.",
         "tasks": {
           "title": "Client comments awaiting review",
           "empty": "No comments awaiting review.",
           "open": "Open the comment queue"
-        }
+        },
+        "rejectQuestion": "Decline the comment?",
+        "rejectConfirm": "Yes, decline",
+        "cancel": "Cancel"
       },
       "translations": {
         "kb": "Knowledge base",
@@ -12598,7 +13372,6 @@
         "untitled": "Untitled",
         "row": "Language: {language} · original, version {version}",
         "changedBlocks": "{count, plural, one {# block changed} other {# blocks changed}}",
-        "limit": "The first {count} are shown. Narrow the filters.",
         "openLists": "All translation lists",
         "task": "Translation",
         "side": {
@@ -12676,7 +13449,8 @@
           "save": "Save term",
           "cancel": "Cancel",
           "delete": "Delete term",
-          "deleteConfirm": "Delete the term. Article text does not change, the highlight of this term goes away."
+          "deleteConfirm": "Yes, delete",
+          "deleteQuestion": "Delete the term? Article text stays the same, this term is no longer highlighted."
         },
         "done": {
           "created": "Term added.",
@@ -12806,20 +13580,21 @@
         "title": "Import materials",
         "space": "Space",
         "locale": "Content language",
-        "source": "Source",
+        "source": "What to import",
         "sources": {
           "notion": "Notion export (ZIP)",
           "markdown": "Markdown",
           "docx": "DOCX",
           "site": "Website pages",
-          "openapi": "OpenAPI specification (JSON or YAML)"
+          "openapi": "OpenAPI specification (JSON or YAML)",
+          "file": "File"
         },
         "languages": {
           "ru": "Russian",
           "uz": "Uzbek",
           "en": "English"
         },
-        "upload": "File up to 25 MB",
+        "upload": "File up to 25 MB: Word, Markdown, a Notion export (ZIP) or an OpenAPI specification",
         "urls": "Page addresses",
         "urlHint": "Enter up to 20 HTTPS URLs from allowed sites, one per line.",
         "start": "Start import",
@@ -12911,7 +13686,9 @@
             "header": "header",
             "cookie": "cookie"
           }
-        }
+        },
+        "section": "Section",
+        "noSection": "No section"
       },
       "links": {
         "title": "Article links",
@@ -13016,14 +13793,17 @@
         "label": "Knowledge base sections",
         "menu": "Section: {name}",
         "groups": {
-          "work": "Work",
+          "base": "Knowledge base",
+          "tasks": "Tasks",
           "materials": "Materials",
-          "manage": "Management"
+          "reports": "Reports",
+          "settings": "Settings"
         },
         "items": {
+          "read": "Reading",
           "articles": "All articles",
           "tasks": "My tasks",
-          "comments": "Client comments",
+          "comments": "Customer feedback",
           "attention": "Articles needing attention",
           "gaps": "Knowledge gaps",
           "templates": "Article templates",
@@ -13033,7 +13813,10 @@
           "glossary": "Article glossary",
           "spaces": "Spaces",
           "imports": "Import materials",
-          "links": "Link check"
+          "links": "Link check",
+          "report": "Article performance",
+          "tags": "Tags",
+          "redirects": "Old addresses"
         }
       },
       "number": "No. {number}",
@@ -13043,6 +13826,183 @@
         "inArticle": "In the article now: {names}",
         "busy": "Edited by {name}",
         "failed": "Could not join the article. Try again."
+      },
+      "read": {
+        "title": "Knowledge base",
+        "tree": "Spaces and sections",
+        "spaces": "Spaces",
+        "recent": "Recently changed",
+        "loose": "Articles without a section",
+        "releases": "Releases",
+        "versions": "Versions",
+        "edit": "Edit",
+        "linkUnavailable": "Article unavailable",
+        "empty": {
+          "title": "No spaces yet",
+          "text": "No knowledge base space has been opened to you yet. An administrator gives access on the space page."
+        },
+        "emptySpace": {
+          "title": "No articles yet",
+          "text": "Published articles of this space will appear here."
+        },
+        "search": {
+          "title": "Search",
+          "label": "Search article text",
+          "submit": "Search",
+          "short": "Enter at least two characters.",
+          "limited": "Too many searches in a row. Try again in {seconds} s.",
+          "count": "{count, plural, one {# article found} other {# articles found}}",
+          "empty": {
+            "title": "Nothing found for “{query}”",
+            "text": "Try other words. Authors will see the unanswered question in knowledge gaps."
+          },
+          "all": "To knowledge base",
+          "allSpaces": "All spaces"
+        },
+        "create": "New article",
+        "import": "Import here",
+        "importDrop": "Drop the file to import it into:",
+        "importing": "Importing…"
+      },
+      "report": {
+        "title": "Article performance"
+      },
+      "apiDocs": {
+        "page": {
+          "overview": "API overview",
+          "overviewSummary": "Version, server addresses and API sign-in.",
+          "changes": "What changed in the API",
+          "changesSummary": "New, changed and removed methods by version. Incompatible changes come first.",
+          "versionHeading": "Version {version}",
+          "versionDate": "Published on {date}",
+          "body": "Request body",
+          "examples": "Request examples",
+          "responses": "Responses",
+          "responseBody": "Response body {status}",
+          "field": "Field",
+          "deprecated": "This method is deprecated and will be removed. Do not use it in new integrations.",
+          "more": "More changes: {count}.",
+          "methodSummary": "Method {operation}."
+        },
+        "title": "API documentation",
+        "current": "Live now",
+        "none": "Nothing is published yet. Upload an OpenAPI specification file.",
+        "specLine": "Version {version}, {methods}, file {file}",
+        "methods": "{count, plural, one {# method} other {# methods}}",
+        "publishedOn": "Published on {date}",
+        "draft": "New version in progress",
+        "stage": {
+          "draft": "Draft",
+          "in_review": "In review",
+          "approved": "Approved"
+        },
+        "summary": "Articles to change: {updated}. Unchanged: {unchanged}. To be archived: {removed}.",
+        "notes": "Reviewer notes",
+        "changes": "Changes for readers: {count}",
+        "pages": "View articles: {count}",
+        "openArticle": "Open article No. {number}",
+        "reviewer": "Reviewer",
+        "choose": "Choose",
+        "submit": "Send for review",
+        "noReviewers": "There is nobody to review. Give someone the reviewer level in the space settings or choose the \"No review\" rule.",
+        "waiting": "Waiting for the reviewer.",
+        "decide": {
+          "title": "Your decision on the whole version",
+          "next": "Next reviewer",
+          "customerData": "The texts contain no customer data",
+          "note": "Note (required if you return it)",
+          "approve": "Approve",
+          "return": "Return"
+        },
+        "confirm": "Text check findings are reviewed, it is safe to publish",
+        "publish": "Publish version",
+        "uploadFirst": "Upload specification",
+        "uploadNext": "Upload a new version",
+        "uploadReplaces": "The new file replaces the version in progress.",
+        "upload": "OpenAPI 3.0 or 3.1 file",
+        "uploadHint": "JSON or YAML, up to 5 MB and 200 methods. Keys and passwords from examples are not stored.",
+        "locale": "Language of the descriptions",
+        "start": "Upload",
+        "starting": "Uploading...",
+        "history": "Previous versions",
+        "release": {
+          "title": "Announce in a release",
+          "text": "Changes of the live version become items of the release draft. Incompatible ones are marked.",
+          "label": "Release draft",
+          "add": "Add items"
+        },
+        "done": {
+          "uploaded": "The file is processed. Check what will change and move the version on.",
+          "unchanged": "This file is already uploaded: nothing changed.",
+          "submitted": "The version is sent for review.",
+          "approved": "Decision saved.",
+          "returned": "The version is returned with a note.",
+          "published": "The version is published. Addresses of existing methods did not change.",
+          "released": "Items added: {count}.",
+          "releasedNone": "No new items: everything is already in the release."
+        },
+        "errors": {
+          "file": "This is not an OpenAPI 3.0 or 3.1 file, or it has no methods.",
+          "size": "The file is larger than 5 MB.",
+          "operations": "The file has more than 200 methods. Split the API into several spaces.",
+          "duplicate": "The file describes the same method twice.",
+          "locale": "Check the file and language: a new version keeps the language of the live one.",
+          "conflict": "The version has changed. Refresh the page or upload the file again.",
+          "forbidden": "You do not have permission for this.",
+          "invalid_input": "Check the form: nothing was saved.",
+          "domain": "Domain {domain} is not in the list of allowed links. An administrator adds it in the knowledge settings.",
+          "findings": "The text has findings: a phone, an email, a server address or an internal name. Check the article and tick the box.",
+          "not_ready": "The method article is not ready to publish.",
+          "reviewer_not_allowed": "This person cannot be assigned: no reviewer level or they are the author.",
+          "review": "The space rule requires a review before publishing.",
+          "four_eyes": "The person who uploaded the file cannot publish it. Ask another manager.",
+          "public": "Only a version reviewed by another person can be opened to everyone.",
+          "next_reviewer": "Choose the next reviewer.",
+          "customer_data": "Confirm that the texts contain no customer data.",
+          "no_open_comments": "Write a note: it is required to return the version.",
+          "open_comments": "There are open notes: upload a corrected file."
+        },
+        "fromReview": "This article is built from an API specification. The whole version is reviewed with one decision.",
+        "openDocs": "Open API documentation",
+        "spaceCard": "Methods are published from an OpenAPI file: upload the specification, get it reviewed and publish the version.",
+        "otherPublishes": "The version is approved. Someone other than the uploader publishes it."
+      },
+      "redirects": {
+        "title": "Old help addresses",
+        "intro": "Old links that lead to current pages of the public help. The portal adds some of them itself: when a section is renamed and after an import.",
+        "listLabel": "Old addresses",
+        "empty": "There are no old addresses yet.",
+        "notFound": "No addresses match this search.",
+        "columns": {
+          "from": "Old address",
+          "to": "Leads to",
+          "hits": "Visits",
+          "action": "Action"
+        },
+        "article": "Article {number}: {title}",
+        "untitled": "untitled",
+        "closed": "Does not open without sign-in",
+        "delete": "Delete",
+        "deleteOf": "Delete address {path}",
+        "deleteQuestion": "Delete the address? The old link will stop working.",
+        "cancel": "Cancel",
+        "add": "New address",
+        "from": "Old address",
+        "fromHint": "Paste the old help link in full or starting with /kb. The portal keeps article and section addresses itself.",
+        "to": "Leads to",
+        "toHint": "An article number or a link to a help page.",
+        "submit": "Add",
+        "done": {
+          "added": "The address has been added.",
+          "deleted": "The address has been deleted."
+        },
+        "errors": {
+          "invalid_input": "Check the addresses: both must lead to the portal help and differ from each other.",
+          "conflict": "This address is taken or makes a chain of redirects. Enter the final page.",
+          "not_found": "There is no article with this number.",
+          "forbidden": "Only a portal administrator changes help addresses.",
+          "gone": "The address was not found: it may have been deleted already."
+        }
       }
     },
     "account": {
@@ -13906,7 +14866,8 @@
     "staffBreach": {
       "heading": "Deadline missed",
       "first_response": "The first response deadline for request SUP-{number} \"{title}\" has been missed.",
-      "resolution": "The resolution deadline for request SUP-{number} \"{title}\" has been missed."
+      "resolution": "The resolution deadline for request SUP-{number} \"{title}\" has been missed.",
+      "pickup": "Request SUP-{number} \"{title}\" was handed over to your line but was not picked up in time."
     },
     "staffUpdateDue": {
       "heading": "Time to update the client",
@@ -14057,6 +15018,26 @@
     "loginTooOften": "Too many sign-in links. Try again in {minutes} min.",
     "loginNoAccess": "This account has no access to the portal right now. Contact your company administrator.",
     "oncallTest": "Smartup Hub test message: the on-call chat is connected, urgent request alerts will arrive here.",
+    "adminAlert": {
+      "title": "Smartup Hub: administrator action",
+      "who": "Who: {who}",
+      "console": "a server command or a background job",
+      "object": "Object: {object}",
+      "change": "Before: {from}. Now: {to}",
+      "now": "Now: {to}",
+      "ip": "Address: {ip}",
+      "at": "Time: {at} (Tashkent)",
+      "hint": "If you did not expect this, open the audit log: {url}",
+      "digestTitle": "Smartup Hub: administrator actions this week",
+      "digestEmpty": "There were no actions the portal reports.",
+      "digestRow": "{action}: {count}",
+      "values": {
+        "true": "on",
+        "false": "off",
+        "active": "active",
+        "passive": "blocked"
+      }
+    },
     "notify": {
       "button": "Open in the portal",
       "created": "We have received your request.",
@@ -14109,8 +15090,8 @@
       "telegram_privacy": "Smartup Hub: the Telegram bot can read more in groups than the portal needs, issues: {count} (privacy mode is off or the bot became a group admin). Intake from groups is not stopped. Mark: Settings, Channels. What to do: the on-call runbook.",
       "pbx_silent": "Smartup Hub: no events from the PBX for {minutes} min during working hours. Calls may not reach the portal. Check OnlinePBX and the webhook, see the on-call runbook.",
       "kb_answer_failing": "Smartup Hub: help center AI answers are failing: {count} failed model calls in the last hour, half or more of all. Clients and visitors get \"no answer\". Check the model key, limit and availability, see the on-call runbook.",
-      "staff_second_factor_off": "Smartup Hub: the second factor for staff is off while the portal runs at its production address. Staff can sign in to the workspace with a password alone or an email link. An administrator turns it on under Settings, Staff, see the launch runbook.",
-      "archive_off": "Smartup Hub: the database log archive is off while the portal runs at its production address. There is no point-in-time recovery, and a failure loses up to a day of data since the nightly backup. Turn the archive on as described in the launch runbook, section 12."
+      "archive_off": "Smartup Hub: the database log archive is off while the portal runs at its production address. There is no point-in-time recovery, and a failure loses up to a day of data since the nightly backup. Turn the archive on as described in the launch runbook, section 12.",
+      "domain_cert": "Smartup Hub: knowledge base domain certificates that expire in under 14 days or are missing: {count}. Domains and days left: {kinds}. Check the Caddy log and the base domain runbook."
     },
     "tez": {
       "helped": "Glad it helped. The request is resolved.",
@@ -14162,7 +15143,18 @@
       "status-counters": "Status counters",
       "list-page": "List page",
       "record-page": "Record page",
-      "tez": "Tez message"
+      "tez": "Tez message",
+      "button-states": "Button states",
+      "fields": "Form fields",
+      "choices": "Checkboxes and choices",
+      "filter-bar": "Filter bar",
+      "settings-form": "Settings form",
+      "alerts": "Messages",
+      "disclosure": "Disclosure and inline confirmation",
+      "segmented": "View switch",
+      "thread": "Conversation",
+      "marks": "Marks and small elements",
+      "chart": "Chart palette"
     },
     "tones": {
       "gray": "Draft",
@@ -14206,7 +15198,8 @@
         "moveUp": "Move up (Alt+Shift+↑)",
         "moveDown": "Move down (Alt+Shift+↓)",
         "undo": "Undo",
-        "redo": "Redo"
+        "redo": "Redo",
+        "more": "More"
       },
       "view": {
         "warning": "Warning",
@@ -14252,6 +15245,36 @@
       "option1": "The order invoice does not print or save when a different paper size is selected in the print settings",
       "option2": "The order is not posted: there is not enough stock in the warehouse",
       "steps": "Open the print settings and choose the paper size that matches the sheet."
+    },
+    "form": {
+      "name": "Organization name",
+      "days": "Retention period, days",
+      "locked": "Code (fixed)",
+      "lockedHint": "The code is set on creation.",
+      "comment": "Comment",
+      "search": "Name or code",
+      "hint": "A one-sentence note about the field.",
+      "error": "Enter a number from 1 to 365.",
+      "check": "Keep links to call recordings",
+      "checkError": "Select this to continue.",
+      "legend": "Who can see this",
+      "options": {
+        "one": "Everyone",
+        "two": "Staff",
+        "three": "Administrators"
+      },
+      "saved": "Settings saved.",
+      "more": "More",
+      "unverified": "Not verified"
+    },
+    "chart": {
+      "series": "Metric",
+      "count": "Tickets",
+      "share": "Share",
+      "created": "Created",
+      "resolved": "Resolved",
+      "reopened": "Reopened",
+      "closed": "Closed"
     }
   },
   "widget": {
@@ -14472,7 +15495,8 @@
       "unavailable": "Could not retrieve the file status.",
       "limited": "Too many files in progress. Wait for them to finish and try again.",
       "download": "Download file",
-      "refresh": "Refresh status"
+      "refresh": "Refresh status",
+      "ready": "The file is ready."
     },
     "brand": "Help",
     "meta": {
@@ -14491,7 +15515,8 @@
       "popular": "Popular",
       "askText": "Create a request: we will answer and add an article to the help. Requires signing in to the Smartup portal.",
       "release": "Version {version} of {date}",
-      "often": "Popular searches:"
+      "often": "Popular searches:",
+      "sites": "Other help sites"
     },
     "count": "{count, plural, one {# article} other {# articles}}",
     "section": {
@@ -14515,7 +15540,8 @@
       "fallback": "Shown in: {language}",
       "similar": "Similar articles",
       "forVersion": "Valid for version",
-      "versionShort": "Smartup {version}"
+      "versionShort": "Smartup {version}",
+      "changedIn": "Changed in version {version}"
     },
     "languages": {
       "ru": "Russian",
@@ -14586,7 +15612,12 @@
       "nav": "Section articles in order",
       "prev": "Previous",
       "next": "Next"
-    }
+    },
+    "api": {
+      "nav": "API methods",
+      "title": "Documentation sections"
+    },
+    "tree": "Help sections"
   },
   "kbFeedback": {
     "question": "Was this article helpful?",

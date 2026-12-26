@@ -7,7 +7,7 @@ import { Select } from '@/ui/components/select';
 import { StatusLabel } from '@/ui/components/StatusLabel';
 import { ConfirmSubmit } from '@/ui/components/ConfirmSubmit';
 import { SubmitButton } from '@/ui/components/SubmitButton';
-import { publishApprovedAction, submitForReviewAction, withdrawApprovalAction } from '../review/actions';
+import { cancelScheduleAction, publishApprovedAction, submitForReviewAction, withdrawApprovalAction } from '../review/actions';
 import { LiveSubmit } from './LiveRevision';
 import { RejectForm } from './RejectForm';
 import { ScheduleFields } from './ScheduleFields';
@@ -24,10 +24,10 @@ import { Checkbox } from '@/ui/components/checkbox';
 
 export type FlowBarData = Pick<
   ReviewPageData,
-  'number' | 'locale' | 'version' | 'review' | 'canSubmit' | 'canWithdraw' | 'canPublish' | 'canReject' | 'isAuthor' | 'spaceMaxAudience' | 'audience' | 'originalLocale'
+  'number' | 'locale' | 'version' | 'review' | 'canSubmit' | 'canWithdraw' | 'canPublish' | 'canReject' | 'canUnschedule' | 'isAuthor' | 'spaceMaxAudience' | 'audience' | 'originalLocale'
 >;
 
-export async function FlowBar({ data, reviewers, back }: { data: FlowBarData; reviewers: StaffMember[]; back?: 'editor' }) {
+export async function FlowBar({ data, reviewers, back, canPublishNow = false }: { data: FlowBarData; reviewers: StaffMember[]; back?: 'editor'; /** Сотрудник может опубликовать без проверки: "На проверку" не главная кнопка. */ canPublishNow?: boolean }) {
   const f = await getTranslations('agent.kb.flow');
   const ref = (
     <>
@@ -49,9 +49,9 @@ export async function FlowBar({ data, reviewers, back }: { data: FlowBarData; re
 
         {data.canSubmit && (
           <form action={submitForReviewAction} className="flex flex-col gap-2" aria-labelledby="flow-submit-title">
-            <h3 id="flow-submit-title" className="font-semibold">
+            <SectionTitle as="h3" size="sub" id="flow-submit-title">
               {f('submit.title')}
-            </h3>
+            </SectionTitle>
             {ref}
             {back !== 'editor' && <input type="hidden" name="revision" value={data.version.revision} />}
             {reviewers.length === 0 ? (
@@ -71,7 +71,7 @@ export async function FlowBar({ data, reviewers, back }: { data: FlowBarData; re
                     ))}
                   </Select>
                   {back === 'editor' ? (
-                    <LiveSubmit number={data.number} locale={data.locale} versionId={data.version.versionId} initial={data.version.revision} label={f('submit.submit')} saving={f('submit.saving')} />
+                    <LiveSubmit number={data.number} locale={data.locale} versionId={data.version.versionId} initial={data.version.revision} label={f('submit.submit')} saving={f('submit.saving')} secondary={canPublishNow} />
                   ) : (
                     <SubmitButton className="self-start">{f('submit.submit')}</SubmitButton>
                   )}
@@ -84,9 +84,9 @@ export async function FlowBar({ data, reviewers, back }: { data: FlowBarData; re
 
         {data.canPublish && (
           <form action={publishApprovedAction} className="flex flex-col gap-2" aria-labelledby="flow-publish-title">
-            <h3 id="flow-publish-title" className="font-semibold">
+            <SectionTitle as="h3" size="sub" id="flow-publish-title">
               {f('publish.title')}
-            </h3>
+            </SectionTitle>
             <p className="text-sm text-secondary-foreground">{f('publish.hint')}</p>
             {ref}
             <input type="hidden" name="revision" value={data.version.revision} />
@@ -101,6 +101,14 @@ export async function FlowBar({ data, reviewers, back }: { data: FlowBarData; re
                 : undefined}
             />
             <SubmitButton className="self-start">{f('publish.submit')}</SubmitButton>
+          </form>
+        )}
+
+        {data.canUnschedule && (
+          <form action={cancelScheduleAction} className="flex flex-col gap-1">
+            {ref}
+            <SubmitButton variant="secondary" className="self-start">{f('unschedule.submit')}</SubmitButton>
+            <p className="max-w-prose text-sm text-secondary-foreground">{f('unschedule.hint')}</p>
           </form>
         )}
 

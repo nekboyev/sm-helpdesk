@@ -4,7 +4,7 @@ import { type ReactNode, Suspense } from 'react';
 import type { Locale } from '@/i18n/locales';
 import { localeNames } from '@/i18n/messages';
 import { getPolicyVersion } from '@/modules/hdc/api/public';
-import { publicHomePath, publicReleasesPath } from '@/modules/hdk/api/public';
+import { publicHomePath, publicHost, publicReleasesPath } from '@/modules/hdk/api/public';
 import { Logo } from '@/ui/brand/Logo';
 import { READER_TAB } from '@/ui/header-triggers';
 import { ThemeSwitch } from '@/ui/theme/ThemeSwitch';
@@ -14,6 +14,14 @@ import { LanguageLinks } from './LanguageLinks';
 import { ReaderFooter } from './ReaderFooter';
 import { ReaderLink } from './ReaderLink';
 import { SearchSlot } from './SearchSlot';
+import { SiteAddressProvider } from './SiteAddress';
+
+// Начертания первого экрана открытой справки. Файл тот же, что в src/ui/font.css: сборка даёт ему один адрес.
+const FONTS = [
+  new URL('../fonts/montserrat-500.woff2', import.meta.url),
+  new URL('../fonts/montserrat-600.woff2', import.meta.url),
+  new URL('../fonts/montserrat-700.woff2', import.meta.url),
+];
 
 /**
  * Оболочка открытой справки /{язык}/kb (веха K3, задача Б1; ТЗ 18.9, главная и статья; решения 12 и 14 плана K3).
@@ -31,13 +39,22 @@ import { SearchSlot } from './SearchSlot';
  * Ширина (план IMP2, решения 7 и 11): тело по токену ширины текста клиента (--container-client-text); страница с
  * оглавлением сбоку помечает свой блок data-reader-wide, и от ширины ноутбука тело расширяется до --container-client.
  * Поле поиска в шапке не шире текста. Печать (решение 13): шапка и подвал на бумагу не выходят.
+ *
+ * Шрифт загружается вместе со стилями, а не после них: посетитель приходит с пустым кешем, и текст, набранный запасным
+ * шрифтом, после подмены переносился бы иначе (CLS поиска 0,16; решение 0390, дополнение 26.12.2026).
  */
 export async function ReaderShell({ children, search }: { children: ReactNode; search?: ReactNode }) {
   const t = await getTranslations();
   const locale = (await getLocale()) as Locale;
   const names = await localeNames();
   const languageLabel = t('kbReader.language.label');
+  // Домен базы (план HDK3, Д4): ссылки короче, вход на портале, в подвале ссылки базы.
+  const host = await publicHost();
   return (
+    <SiteAddressProvider site={host.address}>
+      {FONTS.map((font) => (
+        <link key={font.pathname} rel="preload" as="font" type="font/woff2" href={font.pathname} crossOrigin="anonymous" />
+      ))}
     <div data-zone="client" data-reader="public" className="group/reader flex min-h-dvh flex-col bg-background text-base text-foreground">
       <a href="#main" className="sr-only z-skip-link rounded-control bg-card px-4 py-3 font-semibold text-link focus:not-sr-only focus:fixed focus:start-2 focus:top-2">
         {t('common.skipToContent')}
@@ -48,7 +65,7 @@ export async function ReaderShell({ children, search }: { children: ReactNode; s
           <ReaderLink
             href={publicHomePath(locale)}
             aria-label={t('kbReader.toHome')}
-            className="me-1 inline-flex min-h-11 shrink-0 items-center rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="me-1 inline-flex min-h-target shrink-0 items-center rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Logo onDark live />
           </ReaderLink>
@@ -67,7 +84,7 @@ export async function ReaderShell({ children, search }: { children: ReactNode; s
             <LanguageLinks locale={locale} names={names} label={languageLabel} className="max-tablet:hidden" />
             {/* Телефон: язык в меню шапки, а не отдельной полосой под ней. Раскрытие даёт браузер (details), Esc и нажатие вне закрывают. */}
             <ReaderMenu className="relative tablet:hidden" testId="reader-language-menu">
-              <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1 rounded-control px-2 text-sm font-semibold uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <summary className="inline-flex min-h-target min-w-target cursor-pointer list-none items-center justify-center gap-1 rounded-control px-2 text-sm font-semibold uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <Globe className="size-5" aria-hidden />
                 <span aria-hidden="true">{locale}</span>
                 <span className="sr-only">{languageLabel}</span>
@@ -98,7 +115,9 @@ export async function ReaderShell({ children, search }: { children: ReactNode; s
           privacy: t('common.legal.privacy'),
           releases: t('releaseReader.title'),
         }}
+        {...(host.site ? { links: host.site.footerLinks } : {})}
       />
     </div>
+    </SiteAddressProvider>
   );
 }

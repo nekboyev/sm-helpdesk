@@ -30,6 +30,7 @@ import {
 } from '../pref';
 import { callRecordings, calls } from '../schema';
 import { getTranscriber } from '../transcriber';
+import { requireAdmin } from './guards';
 
 export type { TranscriptQuality, TranscriptState } from '../pref';
 
@@ -51,7 +52,7 @@ export type RecordingSettingsView = { recording: boolean; transcription: boolean
 
 /** Настройки записи и расшифровки для экрана "Настройки > Каналы". Только администратор. */
 export async function recordingSettings(ctx: StaffContext): Promise<RecordingSettingsView> {
-  if (ctx?.actor?.type !== 'staff' || ctx.actor.staffRole !== 'admin') throw new HdhError('forbidden');
+  requireAdmin(ctx);
   const cfg = await recordingConfig();
   return { ...cfg, transcriber: getTranscriber().enabled };
 }
@@ -334,14 +335,14 @@ export async function voiceForMedia(ctx: StaffContext, attachmentId: unknown): P
 export async function forgetPersonCallTraces(ctx: StaffContext, input: unknown): Promise<{ recordings: number; transcripts: number }> {
   requireFreshAdmin(ctx);
   const { userId } = parse(z.object({ userId: z.uuid() }).strict(), input);
-  const voiceIds = await voiceAttachmentIdsOf(SYSTEM, { userId, source: null });
-  return forgetPersonTx(SYSTEM, userId, voiceIds);
+  const voiceIds = await voiceAttachmentIdsOf({ ...SYSTEM, wide: 'self' }, { userId, source: null });
+  return forgetPersonTx({ ...SYSTEM, wide: 'self' }, userId, voiceIds);
 }
 
 /** Клиент отвязал канал: расшифровки его голосовых сообщений из этого канала удаляются. userId только из актора. */
 export async function forgetOwnVoiceTranscripts(ctx: ClientContext, kind: 'telegram' | 'whatsapp'): Promise<number> {
   if (ctx?.actor?.type !== 'client') throw new HdhError('forbidden');
   const source = parse(z.enum(['telegram', 'whatsapp']), kind);
-  const voiceIds = await voiceAttachmentIdsOf(SYSTEM, { userId: ctx.actor.userId, source });
-  return forgetVoiceTx(SYSTEM, voiceIds);
+  const voiceIds = await voiceAttachmentIdsOf({ ...SYSTEM, wide: 'self' }, { userId: ctx.actor.userId, source });
+  return forgetVoiceTx({ ...SYSTEM, wide: 'self' }, voiceIds);
 }

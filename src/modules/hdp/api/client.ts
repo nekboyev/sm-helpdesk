@@ -5,7 +5,7 @@ import type { Tx } from '@/db/client';
 import { type ClientActor, type SystemActor, withActor } from '@/db/with-actor';
 import { FALLBACKS, type Locale, LOCALES } from '@/i18n/locales';
 import { consumeRateLimit, rateKey } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from '@/modules/hdk/api/rate-rules';
 import { clientSolutionRefs } from '@/modules/hdk/api/refs';
 import { errorSignatureOf } from '@/modules/hdk/api/signature-text';
 import { createTicket, createWidgetTicket } from '@/modules/hdt/api';
@@ -23,7 +23,7 @@ import { problemsPublic } from '../schema';
 // закрыта: какая активная проблема у ошибки, находит система, а показ всё равно идёт через представление от имени
 // клиента. Обходной путь только решением, опубликованным для клиентов (hdk_published).
 
-const SYSTEM: SystemActor = { type: 'system', job: 'problems.client' };
+const SYSTEM: SystemActor = { type: 'system', job: 'problems.client', wide: 'portal' };
 
 /** Карточка проблемы для клиента: баннер, блок в обращении, строка страницы проблем. */
 export type PublicProblemCard = {

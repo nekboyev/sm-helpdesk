@@ -3,13 +3,15 @@ import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import type { Locale } from '@/i18n/locales';
 import { safeParseSolutionDoc, type SolutionDoc } from '../doc-schema';
-import { CLIENT_AUDIENCES, type KbAudience, READER_TYPES, type ReaderType } from '../pref';
+import { releaseOfArticleTx } from './release-of-article';
+import { CLIENT_AUDIENCES, KB_LEVELS, type KbAudience, READER_TYPES, STAFF_READER_TYPES, type StaffReaderType } from '../pref';
 import { kbPublished, kbSections, kbSectionTranslations, kbSpaces, kbSpaceTranslations } from '../schema';
 
 // Модуль hdk, слой core: чтение справки (веха K3; задача 0 даёт сигнатуры и типы, поток А пишет тела, задача А1).
 // Одна реализация для открытой зоны и кабинета: зону задаёт только актор транзакции, политики hdk_published отдают
 // посетителю копии с audience = 'public', клиенту ещё и 'clients'. Текст статьи только из hdk_published. Функции
-// отдают только виды READER_TYPES (решение 5 плана K3): фильтр стоит здесь, а не в страницах.
+// отдают только виды READER_TYPES (решение 5 плана K3): фильтр стоит здесь, а не в страницах. Сотруднику (план HDK3,
+// часть Б) тот же запрос отдаёт ещё регламент: вид добавляет сама база по актору транзакции, а не вызывающий код.
 //
 // Типы Reader* это договор потоков: страницы потока Б, лента и печать потока Г пишутся против них. Поток А поля не
 // убирает и не переименовывает; новое поле добавляет в конец типа.
@@ -26,7 +28,7 @@ export type ReaderArticleCard = {
   slug: string;
   title: string;
   summary: string;
-  type: ReaderType;
+  type: StaffReaderType;
   /** Язык показанной копии: при запасном языке отличается от языка страницы. */
   locale: Locale;
   publishedOn: Date;
@@ -69,7 +71,7 @@ export type ReaderArticle = {
   /** Копия показана на запасном языке (KB-64): страница ставит пометку, canonical на адрес показанного языка и noindex. */
   isFallback: boolean;
   originalLocale: Locale;
-  type: ReaderType;
+  type: StaffReaderType;
   audience: KbAudience;
   title: string;
   summary: string;
@@ -90,7 +92,18 @@ export type ReaderArticle = {
   next: ReaderArticleCard | null;
   /** Пространство статьи: начало хлебных крошек (поток А, решение 0230). */
   space: ReaderSpaceRef;
+  /** Версия Smartup последнего видимого читателю выпуска, пункт которого ссылается на статью (план HDK3, Г3). */
+  changedIn: string | null;
+  /** План HDK3, часть В: метод и путь статьи справочника ("GET /orders"), у обычной статьи null. */
+  operation: string | null;
+  /** Дерево базы вида "Документация API": группы и методы; у другой базы null. */
+  api: ReaderApiTree | null;
 };
+
+/** Пункт дерева документации API: статья или метод. */
+export type ReaderApiItem = { number: number; slug: string; title: string; locale: Locale; operation: string | null };
+/** articles: обзор, список изменений и статьи без раздела. */
+export type ReaderApiTree = { articles: ReaderApiItem[]; sections: (ReaderCrumb & { articles: ReaderApiItem[] })[] };
 
 /** Пространство раздела или статьи для хлебных крошек: код и название на языке страницы. Адреса у пространства нет. */
 export type ReaderSpaceRef = { code: string; name: string };
@@ -107,9 +120,10 @@ export function readerLocales(locale: Locale): Locale[] {
 }
 
 const NO_SECTION = '00000000-0000-0000-0000-000000000000';
-const isReaderType = (type: string): type is ReaderType => (READER_TYPES as readonly string[]).includes(type);
-/** Условие "вид для чтения" (решение 5 плана K3): стоит в каждом запросе копий этого файла. */
-const readerType = () => inArray(kbPublished.type, [...READER_TYPES]);
+const isReaderType = (type: string): type is StaffReaderType => (STAFF_READER_TYPES as readonly string[]).includes(type);
+/** Условие "вид для чтения" (решение 5 плана K3): стоит в каждом запросе копий этого файла. Регламент только сотруднику. */
+const readerTypeSql = (type: SQL): SQL => sql`(${type} = any(${sql.param([...READER_TYPES])}::text[]) or (${type} = 'regulation' and app.actor_type() = 'staff'))`;
+const readerType = () => readerTypeSql(sql`${kbPublished.type}`);
 
 const cardColumns = {
   articleId: kbPublished.articleId,
@@ -122,8 +136,11 @@ const cardColumns = {
   publishedOn: kbPublished.publishedOn,
   audience: kbPublished.audience,
   position: kbPublished.sectionPosition,
+  operation: kbPublished.apiOperation,
+  sectionKey: kbPublished.sectionKey,
+  spaceId: kbPublished.spaceId,
 };
-type ReaderCardSource = ReaderArticleCard & { articleId: string; audience: KbAudience; position: number };
+type ReaderCardSource = ReaderArticleCard & { articleId: string; audience: KbAudience; position: number; operation: string | null; sectionKey: string; spaceId: string };
 type CardRow = Omit<ReaderCardSource, 'type'> & { type: string };
 
 /** Одна копия на статью: первая по порядку языков. */
@@ -141,7 +158,7 @@ async function cardsTx(tx: Tx, where: SQL | undefined, locale: Locale): Promise<
   const rows: CardRow[] = await tx.select(cardColumns).from(kbPublished).where(and(readerType(), where));
   return pickByLocale(rows, readerLocales(locale))
     .filter((row) => isReaderType(row.type))
-    .map((row) => ({ ...row, type: row.type as ReaderType }))
+    .map((row) => ({ ...row, type: row.type as StaffReaderType }))
     .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title, locale) || a.number - b.number);
 }
 
@@ -299,6 +316,53 @@ export async function homeTx(tx: Tx, locale: Locale, onlySpaceId?: string): Prom
   };
 }
 
+/** Раздел дерева сотрудника: вложенные разделы и число видимых статей в нём и в них. */
+export type ReaderTreeSection = ReaderSectionCard & { children: ReaderTreeSection[] };
+/** База в дереве сотрудника. canEdit: уровень автора и выше, ему видна кнопка "Править". */
+export type ReaderTreeSpace = { code: string; name: string; description: string; articleCount: number; canEdit: boolean; sections: ReaderTreeSection[] };
+
+const treeSections = (tree: Tree, spaceId: string, parentId: string | null): ReaderTreeSection[] =>
+  tree.childrenOf(spaceId, parentId).filter((node) => node.total > 0).map((node) => ({ ...crumbOf(node), articleCount: node.total, children: treeSections(tree, spaceId, node.sectionId) }));
+
+/** Базы из перечня, где сотрудник автор и выше (app.kb_spaces, как в политиках). */
+async function editableSpacesTx(tx: Tx): Promise<Set<string>> {
+  const rows = await tx.execute<{ id: string }>(sql`select unnest(app.kb_spaces(${KB_LEVELS.author}))::text as id`);
+  return new Set(rows.rows.map((row) => row.id));
+}
+
+/** Автор и выше ли сотрудник в базе с этим кодом. */
+export async function canEditSpaceTx(tx: Tx, code: string): Promise<boolean> {
+  const rows = await tx.execute(sql`select 1 from hdk_spaces where code = ${code} and space_id = any((select app.kb_spaces(${KB_LEVELS.author}))::uuid[])`);
+  return rows.rows.length > 0;
+}
+
+/** Дерево базы знаний сотрудника (план HDK3, Б1): базы с уровнем не ниже 1 и их разделы, в которых есть что читать. */
+export async function staffTreeTx(tx: Tx, locale: Locale): Promise<ReaderTreeSpace[]> {
+  const tree = await treeTx(tx, locale);
+  const editable = await editableSpacesTx(tx);
+  return tree.spaces.map((space) => ({
+    code: space.code, name: space.name, description: space.description, articleCount: space.total,
+    canEdit: editable.has(space.spaceId), sections: treeSections(tree, space.spaceId, null),
+  }));
+}
+
+/** Страница базы: разделы верхнего уровня и статьи без раздела. База не видна актору: null. */
+export type ReaderSpacePage = Omit<ReaderTreeSpace, 'sections'> & { sections: ReaderSectionCard[]; articles: ReaderArticleCard[] };
+
+export async function spacePageTx(tx: Tx, code: string, locale: Locale): Promise<ReaderSpacePage | null> {
+  const [row] = await tx.select({ spaceId: kbSpaces.spaceId }).from(kbSpaces).where(eq(kbSpaces.code, code)).limit(1);
+  if (!row) return null;
+  const tree = await treeTx(tx, locale, row.spaceId);
+  const space = tree.spaces[0];
+  if (!space) return null;
+  return {
+    code: space.code, name: space.name, description: space.description, articleCount: space.total,
+    canEdit: (await editableSpacesTx(tx)).has(row.spaceId),
+    sections: sectionCards(tree.childrenOf(row.spaceId, null)),
+    articles: (await cardsTx(tx, inSection(NO_SECTION, row.spaceId), locale)).map(toCard),
+  };
+}
+
 /**
  * Раздел по номеру: название и slug на языке, крошки, дочерние разделы, статьи. Раздел не виден актору: null. Раздел
  * без единой статьи, видимой актору (в нём и во вложенных), тоже null (решение 0231): название раздела, в котором пока
@@ -372,7 +436,45 @@ export async function articleByNumberTx(tx: Tx, number: number, locales: readonl
     // Один запрос копий раздела на "Ещё в разделе" и "Назад / Далее" (DOC1-2).
     ...(await sectionNavTx(tx, row, row.articleId, pageLocale)),
     space: { code: space.code, name: space.name },
+    changedIn: await releaseOfArticleTx(tx, row.articleId),
+    operation: row.apiOperation,
+    api: await apiTreeTx(tx, row.spaceId, pageLocale),
   };
+}
+
+/** Дерево справки у статьи и раздела (план HDK3, Е1): разделы базы и статьи открытого раздела. */
+export type ReaderNav = { sections: ReaderTreeSection[]; path: number[]; articles: { number: number; slug: string; title: string; locale: Locale }[] };
+
+/** База не видна актору или в ней нет разделов со статьями: null. */
+export async function readerNavTx(tx: Tx, input: { space: string; section: number | null; locale: Locale }): Promise<ReaderNav | null> {
+  const [row] = await tx.select({ spaceId: kbSpaces.spaceId }).from(kbSpaces).where(eq(kbSpaces.code, input.space)).limit(1);
+  if (!row) return null;
+  const tree = await treeTx(tx, input.locale, row.spaceId);
+  const sections = treeSections(tree, row.spaceId, null);
+  if (sections.length === 0) return null;
+  const open = input.section === null ? undefined : [...tree.sections.values()].find((node) => node.number === input.section);
+  const articles = open ? (await cardsTx(tx, inSection(open.sectionId, open.spaceId), input.locale)).map(({ number, slug, title, locale }) => ({ number, slug, title, locale })) : [];
+  return { sections, path: open ? pathTo(tree, open.sectionId).map((node) => node.number) : [], articles };
+}
+
+/** Дерево базы вида "Документация API" из видимых актору копий; база другого вида: null. */
+export async function apiTreeTx(tx: Tx, spaceId: string, locale: Locale): Promise<ReaderApiTree | null> {
+  const [space] = await tx.select({ kind: kbSpaces.kind }).from(kbSpaces).where(eq(kbSpaces.spaceId, spaceId)).limit(1);
+  if (space?.kind !== 'api') return null;
+  const tree = await treeTx(tx, locale, spaceId);
+  const bySection = new Map<string, ReaderApiItem[]>();
+  for (const card of await cardsTx(tx, eq(kbPublished.spaceId, spaceId), locale))
+    bySection.set(card.sectionKey, [...(bySection.get(card.sectionKey) ?? []), { number: card.number, slug: card.slug, title: card.title, locale: card.locale, operation: card.operation }]);
+  const sections: ReaderApiTree['sections'] = [];
+  const walk = (parentId: string | null) => {
+    for (const node of tree.childrenOf(spaceId, parentId)) {
+      const articles = bySection.get(node.sectionId);
+      if (articles) sections.push({ ...crumbOf(node), articles });
+      if (node.total > node.own) walk(node.sectionId);
+    }
+  };
+  walk(null);
+  return { articles: bySection.get(NO_SECTION) ?? [], sections };
 }
 
 /** Хлебные крошки раздела: от верхнего раздела к самому разделу, только видимое актору. */
@@ -431,7 +533,7 @@ export async function moreInSectionTx(tx: Tx, article: Pick<ReaderArticle, 'arti
   return own ? moreOfTx(tx, own, article.articleId, article.locale, limit) : [];
 }
 
-export type ReaderLinkTarget = { number: number; locale: Locale; title: string; slug: string; audience: KbAudience };
+export type ReaderLinkTarget = { /** База статьи (план HDK3, Д4). */ spaceCode: string; number: number; locale: Locale; title: string; slug: string; audience: KbAudience };
 
 /**
  * Цели ссылок-блоков для страницы читателя (K-T3): копии статей по номерам, видимые актору, видов для чтения, одна на
@@ -440,7 +542,8 @@ export type ReaderLinkTarget = { number: number; locale: Locale; title: string; 
 export async function readerLinkTargetsTx(tx: Tx, numbers: readonly number[], locale: Locale): Promise<Map<number, ReaderLinkTarget>> {
   if (numbers.length === 0) return new Map();
   const cards = await cardsTx(tx, inArray(kbPublished.articleNumber, [...numbers]), locale);
-  return new Map(cards.map((card) => [card.number, { number: card.number, locale: card.locale, title: card.title, slug: card.slug, audience: card.audience }]));
+  const codes = new Map((await tx.select({ spaceId: kbSpaces.spaceId, code: kbSpaces.code }).from(kbSpaces)).map((space) => [space.spaceId, space.code]));
+  return new Map(cards.map((card) => [card.number, { spaceCode: codes.get(card.spaceId) ?? '', number: card.number, locale: card.locale, title: card.title, slug: card.slug, audience: card.audience }]));
 }
 
 /** Действующий адрес статьи по идентификатору для читателя: копия не видна актору или вид скрыт: null. */
@@ -497,15 +600,25 @@ export async function exportCopiesTx(tx: Tx, target: 'article' | 'section', numb
 export type ReaderPopularCard = { number: number; slug: string; title: string; summary: string; locale: Locale };
 
 /** Последняя публикация на любом доступном языке задаёт порядок, язык страницы задаёт копию. */
-export async function latestClientArticlesTx(tx: Tx, locale: Locale): Promise<ReaderPopularCard[]> {
+async function latestTx(tx: Tx, locale: Locale, limit: number, audiences?: readonly KbAudience[]): Promise<ReaderPopularCard[]> {
   const recent = await tx
     .select({ id: kbPublished.articleId })
     .from(kbPublished)
-    .where(and(readerType(), inArray(kbPublished.audience, [...CLIENT_AUDIENCES])))
+    .where(and(readerType(), audiences ? inArray(kbPublished.audience, [...audiences]) : undefined))
     .groupBy(kbPublished.articleId)
     .orderBy(desc(sql`max(${kbPublished.publishedOn})`), desc(kbPublished.articleId))
-    .limit(4);
+    .limit(limit);
   return publishedCardsTx(tx, recent.map((row) => row.id), locale);
+}
+
+/** Последние статьи главной справки кабинета. */
+export async function latestClientArticlesTx(tx: Tx, locale: Locale): Promise<ReaderPopularCard[]> {
+  return latestTx(tx, locale, 4, CLIENT_AUDIENCES);
+}
+
+/** "Недавно изменено" базы знаний сотрудника (план HDK3, Б4): все аудитории баз, где у него есть уровень. */
+export async function latestStaffArticlesTx(tx: Tx, locale: Locale, limit: number): Promise<ReaderPopularCard[]> {
+  return latestTx(tx, locale, limit);
 }
 
 /**
@@ -530,7 +643,7 @@ export async function publishedCardsTx(tx: Tx, ids: readonly string[], locale: L
       from unnest(${sql.param([...ids])}::uuid[]) with ordinality as popular(article_id, position)
       join lateral (
         select article_number, slug, title, summary, locale from hdk_published
-         where article_id = popular.article_id and type = any(${sql.param(READER_TYPES)}::text[])
+         where article_id = popular.article_id and ${readerTypeSql(sql`type`)}
          order by array_position(${sql.param(readerLocales(locale))}::text[], locale) limit 1
       ) p on true
      order by popular.position

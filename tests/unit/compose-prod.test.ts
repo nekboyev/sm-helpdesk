@@ -128,6 +128,16 @@ test('у каждой постоянной службы предел памят�
   for (const name of ['caddy', 'web', 'worker', 'clamav', 'postgres', 'tei', 'typesense']) expect(String(services[name]?.mem_limit ?? ''), name).toMatch(/^\$\{[A-Z_]+:-\d+[mg]\}$/);
 });
 
+test('модель векторов помещается в свой предел памяти: размер пачки ограничен (решение 0675)', () => {
+  // Без ограничения TEI прогревается при запуске на пачке 16384 токена и не помещается ни в 3 ГБ, ни в 8 ГБ: служба
+  // перезапускается по кругу (репетиция рабочего состава 25.12.2026). С пачкой 2048 она занимает около 2 ГБ.
+  // Скачивание весов запускает ту же модель и ждёт строки Ready: ограничение нужно и ему.
+  for (const name of ['tei', 'tei-download']) {
+    const environment = services[name]?.environment as Record<string, string> | undefined;
+    expect(environment?.MAX_BATCH_TOKENS, name).toBe('${TEI_MAX_BATCH_TOKENS:-2048}');
+  }
+});
+
 test('фоновому процессу и порталу хватает времени завершить работу при остановке', () => {
   expect(services.worker?.stop_grace_period).toBe('40s');
   expect(services.web?.stop_grace_period).toBe('20s');
@@ -146,7 +156,7 @@ test('журнал доступа Caddy в JSON, одноразовые знач
   expect(caddyfile).toMatch(/log \{\s+output stdout\s+import safe_log\s+\}/);
   expect(caddyfile).toMatch(/\(safe_log\) \{\s+format filter/);
   // Ошибки прокси Caddy пишет в общий журнал: он идёт через тот же фильтр (план GO1, ASVS 14.2.1 и 16.2.5).
-  expect(caddyfile).toMatch(/\n\{[^}]*log default \{\s+import safe_log\s+\}/);
+  expect(caddyfile).toMatch(/\n\{\n(?:\t.*\n|\n)*\tlog default \{\s+import safe_log\s+\}\n\}/);
   // Одно правило regexp на request>uri: в Caddy 2.11 у поля один фильтр, фильтра multiple нет. Синтаксис RE2 совпадает
   // с JavaScript для этого выражения; замена ${1}${2} в Go даёт пустую строку для группы без совпадения.
   const m = /request>uri regexp (\S+) (\S+)/.exec(caddyfile);
@@ -378,13 +388,7 @@ test('локальная отметка worker отвергает старое, 
   for (const time of [String(now - 180_000), String(now + 1), '', 'NaN']) expect(freshHeartbeat(time, now)).toBe(false);
 });
 
-test('GO1. TEI запускается в своём пределе памяти: пачка ограничена, готовность видна', () => {
-  // Со штатной пачкой в 16384 токена прогрев BGE-M3 не помещается и в 7,5 ГБ: служба падала бы по кругу (решение 0655).
-  // С пачкой 2048 измерено до 2,1 ГБ, длинный текст TEI обрезает сам.
-  for (const name of ['tei', 'tei-download']) {
-    const command = services[name]?.command as string[];
-    expect(command[command.indexOf('--max-batch-tokens') + 1], name).toBe('2048');
-  }
+test('GO1. Готовность модели векторов видна: docker compose ps и up --wait не считают прогрев запуском', () => {
   // В образе нет curl, wget и grep: проверка через /dev/tcp оболочки bash. Знак доллара в compose удваивается.
   const check = (services.tei?.healthcheck as { test: string[] }).test;
   expect(check.slice(0, 3)).toEqual(['CMD', 'bash', '-c']);
@@ -414,4 +418,32 @@ test('проверка базы ждёт запуска и не висит', () 
   const check = services.postgres?.healthcheck as Record<string, unknown>;
   expect(check.test).toEqual(['CMD-SHELL', 'pg_isready -U postgres']);
   expect(check).toMatchObject({ interval: '10s', timeout: '5s', retries: 5, start_period: '30s' });
+});
+
+// Свои домены баз знаний (план HDK3, Д7; решение 0679). Поведение проверено на Caddy 2.11.9 с подставным порталом.
+const siteBlock = caddyfile.slice(caddyfile.indexOf('\nhttps:// {'));
+const portalBlock = caddyfile.slice(caddyfile.indexOf('\n{$HUB_DOMAIN} {'), caddyfile.indexOf('\nhttps:// {'));
+
+test('сертификат на домен базы выпускается только с разрешения портала, у портала свой сертификат', () => {
+  expect(caddyfile).toMatch(/on_demand_tls \{\s+ask \{\$HUB_CERT_ASK:http:\/\/web:3000\/api\/internal\/kb-domain\}\s+\}/);
+  expect(siteBlock).toMatch(/tls \{\s+on_demand\s+\}/);
+  expect(portalBlock).not.toContain('on_demand');
+  // Адрес разрешения есть в приложении.
+  expect(existsSync('src/app/api/internal/kb-domain/route.ts')).toBe(true);
+});
+
+test('служебные адреса портала закрыты снаружи, правила доступа и журнала общие у портала и доменов баз', () => {
+  expect(caddyfile).toMatch(/@internal path \/api\/internal \/api\/internal\/\*\s+respond @internal 404/);
+  for (const block of [portalBlock, siteBlock]) for (const part of ['guard', 'access_log', 'headers', 'upstream']) expect(block, part).toContain(`import ${part}`);
+});
+
+test('на домене базы открыты страницы, перечисленные файлы и обработчики читателя, остальное 404', () => {
+  expect(siteBlock).toMatch(/respond @site_closed 404/);
+  const api = /method GET HEAD POST\s+path ([^\n]+)/.exec(siteBlock)![1]!.trim().split(' ');
+  expect(api).toEqual(['/api/kb/site', '/api/kb/search', '/api/kb/search/click', '/api/kb/answer', '/api/kb/feedback', '/api/kb/view', '/api/csp-report']);
+  // Каждый адрес перечня есть в приложении.
+  for (const path of api) expect(existsSync(`src/app${path}/route.ts`), path).toBe(true);
+  // Адреса с расширением файла и /api прокси приложения не проходят (matcher в src/proxy.ts): их список совпадает.
+  const own = /not path_regexp \[\.\]\(\?:([a-z0-9|]+)\)\$/.exec(siteBlock)![1];
+  expect(readFileSync('src/proxy.ts', 'utf8')).toContain(`(?:${own})$`);
 });

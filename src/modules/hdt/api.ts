@@ -2,7 +2,7 @@ import 'server-only';
 import { withActor } from '@/db/with-actor';
 import { type ClientContext, clientChatEnabled, namesOf, otherOrganizationActors } from '@/modules/hdu/api';
 import { consumeRateLimit, rateKey, recordTicketSignature, wakeAutomation } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from './api/rate-rules';
 import { isActiveModule, loadSlaConfigForRequest } from '@/modules/hdr/api';
 import { refreshSlaAfterClient } from './api/jobs';
 import { assistantOnClientReply, startAssistant } from './api/ai';
@@ -84,6 +84,8 @@ export {
   getMetrics,
   getMetricsBreakdown,
   getSlaBreakdown,
+  getPickupBreakdown,
+  type PickupBreakdown,
   ORG_SLA_DAYS,
   type OrgSlaSummary,
   orgSlaSummary,
@@ -104,29 +106,20 @@ export {
   type PilotRow,
   type PilotSummary,
   pilotSummary,
-  resolutionTarget,
   type SlaByCategory,
   slaByCategory,
   saveCsatReview,
-  saveResolutionTarget,
   setPilotOrg,
   splitMinutes,
   TICKET_CHANNELS,
   type TicketChannel,
 } from './api/metrics';
+export { templateValuesOf } from './template-values';
 export {
-  type PickupMinutes,
-  readPickup,
-  readSalesSla,
   readTimings,
-  readWaitGame,
-  savePickup,
-  saveSalesSla,
   saveTimings,
-  saveWaitGame,
   type Timings,
   TIMINGS_DEFAULT,
-  type WaitGame,
 } from './api/timings';
 export { canExportStaffKpi, canSeeStaffKpi, exportStaffKpi, getStaffKpi, KPI_MIN_SAMPLE, type KpiScope, STAFF_KPI_COLUMNS, STAFF_KPI_REPORT, type StaffKpiItem, type StaffKpiView } from './api/staff-kpi';
 export { previewSla, saveSlaSettings, type SlaPreview } from './api/sla-settings';
@@ -188,7 +181,7 @@ export {
 } from './api/agent';
 export { type AgentFileView, type AgentTimelineEntry, type AgentTicketView, getAgentTicket, markTicketRead } from './api/agent-ticket-view';
 export { type QueueView, getQueueView, saveQueueView, type QueueExportColumn, type QueueExport, canExportQueue, type QueueExportStream, openQueueExport, exportQueue, queueCsvStream } from './api/queue-export';
-export { SWEEP_BATCH, WAIT_GAME_DEFAULT, WAIT_GAME_SECONDS_MAX, WAIT_GAME_SECONDS_MIN, RESOLUTION_TARGET_MIN } from './pref';
+export { SWEEP_BATCH, WAIT_GAME_DEFAULT, WAIT_GAME_SECONDS_MAX, WAIT_GAME_SECONDS_MIN, SLA_TARGET_MIN } from './pref';
 // Расчёт момента "отложить до" для формы рабочего места (UX-A-11).
 export { type SnoozePreset, snoozeTarget, zonedToDate } from './sla';
 
@@ -285,7 +278,7 @@ async function afterClientTicket(
   errorContext: { errorCode?: string; errorText?: string } | null,
   opts: ServerTicketOptions,
 ): Promise<void> {
-  await refreshSlaAfterClient(ticketId);
+  await refreshSlaAfterClient({ ticketId, orgId: ctx.actor.orgId });
   await recordTicketSignature({
     ticketId,
     orgId: ctx.actor.orgId,
@@ -668,13 +661,14 @@ export async function replyToTicket(ctx: ClientActorContext, input: unknown): Pr
   const ticketId = reply.ticketId;
   // Ответ в обращении из чата (страница чата в портале или виджете): клиент вернулся в чат, режим снова живой (C3, CH-40).
   // Чат организации выключен (решение 0304): ответ остаётся ответом в обычном обращении, живой режим не возвращается.
-  if ((await clientChatEnabled(ctx.actor)) && (await returnChatToLive({ type: 'system', job: 'chat.mode' }, ticketId)))
-    await recheckLiveAssignee({ type: 'system', job: 'chat.mode' }, ticketId);
-  await refreshSlaAfterClient(ticketId);
+  if ((await clientChatEnabled(ctx.actor)) && (await returnChatToLive({ type: 'system', job: 'chat.mode', wide: 'cross' }, ticketId)))
+    await recheckLiveAssignee({ type: 'system', job: 'chat.mode', wide: 'cross' }, ticketId);
+  const own = { ticketId, orgId: ctx.actor.orgId };
+  await refreshSlaAfterClient(own);
   // Помощник включён: отвечает снова, не больше трёх ответов на обращение (план M5b, задача 4; FR-AI-09).
-  await assistantOnClientReply(ticketId);
+  await assistantOnClientReply(own);
   // Благодарность на решённое уточняется у модели, если AI-обработка организации включена (FR-TK-14, решение 24).
-  await thanksOnClientReply(ticketId);
+  await thanksOnClientReply(own);
   await wakeAutomation();
 }
 
@@ -706,7 +700,8 @@ export async function requestClose(ctx: ClientActorContext, input: unknown): Pro
 export async function reopenTicket(ctx: ClientActorContext, input: unknown): Promise<void> {
   const data = parseInput(reopenInput, input);
   await consumeAction(ctx);
-  await refreshSlaAfterClient(await reopenTx(ctx.actor, data.number, await reopenDays(), data.body));
+  const ticketId = await reopenTx(ctx.actor, data.number, await reopenDays(), data.body);
+  await refreshSlaAfterClient({ ticketId, orgId: ctx.actor.orgId });
   await wakeAutomation();
 }
 

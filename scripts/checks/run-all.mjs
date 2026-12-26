@@ -15,11 +15,15 @@ import { checkContrast } from './contrast.mjs';
 import { cspPagesGaps } from './csp-pages.mjs';
 import { findDashes, isDashCheckedFile } from './dashes.mjs';
 import { findDateFormatViolations, staleDateFormatExceptions } from './date-format.mjs';
+import { findNumberFormatViolations } from './number-format.mjs';
 import { envVarsMissingInLaunch, missingInEnvExample } from './env-example.mjs';
 import { mailTokensDrift } from './mail-tokens.mjs';
 import { AI_BUTTONS, checkButtons, checkCompleteness, checkIcu, checkReform, checkTerms, checkWords } from './messages.mjs';
 import { findForbiddenApis } from './forbidden-apis.mjs';
 import { findPlainSubmitButtons } from './submit-button.mjs';
+import { findAdminGuardCopies, staleAdminGuardAllowances } from './admin-guard.mjs';
+import { systemOnRequest, systemOnRequestViolations } from './system-on-request.mjs';
+import { roleCompareLines, roleCompareViolations } from './role-compare.mjs';
 import { findMissingServerOnly, serverOnlyExceptionImports, staleServerOnlyExceptions } from './server-only.mjs';
 import { findUiRuleViolations, findWidgetTokenDrift } from './ui-rules.mjs';
 import { applyUiAllowed } from './ui-rules-allowed.mjs';
@@ -70,9 +74,19 @@ const cycleFiles = [];
 /** @type {{ path: string; text: string }[]} */
 const moduleFiles = [];
 
+// Сравнения роли по файлам (план HDC2, 1.3).
+/** @type {Map<string, number[]>} */
+const roleCompares = new Map();
+// Системные транзакции на пути запроса (план HDC2, 2.1).
+/** @type {{ path: string; name: string; line: number }[]} */
+const systemCalls = [];
+
 for (const path of listFiles()) {
   const text = readText(path);
   if (text === null) continue;
+  const compared = roleCompareLines(path, text);
+  if (compared.length > 0) roleCompares.set(path, compared);
+  for (const found of systemOnRequest(path, text)) systemCalls.push({ path, ...found });
   if (isCycleChecked(path)) cycleFiles.push({ path, text });
   if (isModuleFile(path)) moduleFiles.push({ path, text });
   if (isDashCheckedFile(path))
@@ -81,10 +95,14 @@ for (const path of listFiles()) {
     if (/\.(?:ts|tsx)$/.test(path)) {
       for (const v of findForbiddenApis(path, text)) violations.push({ path, line: v.line, rule: v.rule });
       for (const v of findDateFormatViolations(path, text)) violations.push({ path, line: v.line, rule: `${v.rule}: используйте getDates() или src/i18n/format.ts` });
+      // Числа для человека пишет одно место (план HDC2, У2).
+      for (const v of findNumberFormatViolations(path, text)) violations.push({ path, line: v.line, rule: `${v.rule}: используйте formatNumber, formatDecimal, formatPercent или formatFileSize из src/i18n/format.ts` });
       for (const v of findDeadBreakpoints(text, breakpoints)) violations.push({ path, line: v.line, rule: v.rule });
       for (const v of findArbitraryBreakpoints(text)) violations.push({ path, line: v.line, rule: v.rule });
       // Смена статуса и прав пишет журнал аудита в той же функции (аудит удобства 06.12.2026, А10).
       for (const v of findMissingAudit(path, text, auditExemptUsed)) violations.push({ path, line: v.line, rule: v.rule });
+      // Проверка администратора одна, в ядре (план HDC2, 0.3).
+      for (const v of findAdminGuardCopies(path, text)) violations.push({ path, line: v.line, rule: v.rule });
     }
     // Кнопка отправки в рабочем месте сотрудника - только SubmitButton (аудит удобства 06.12.2026, Р-5).
     for (const v of findPlainSubmitButtons(path, text)) violations.push({ path, line: v.line, rule: v.rule });
@@ -119,6 +137,21 @@ const extraChecks = [
     // перечень таблиц-исключений проверки журнала аудита не держит лишнего (план UX7, решение 1)
     name: 'audit-required',
     run: () => staleAuditExemptTables(auditExemptUsed).map((key) => `${key}: исключение больше не нужно, снимите его в scripts/checks/audit-required.mjs`),
+  },
+  {
+    // человек на пути запроса получает системную транзакцию только через исключение с причиной (план HDC2, 2.1)
+    name: 'system-on-request',
+    run: () => systemOnRequestViolations(systemCalls, JSON.parse(readFileSync(resolve(root, 'scripts/checks/system-on-request-allowed.json'), 'utf8'))),
+  },
+  {
+    // прямых сравнений роли не прибавилось: права проверяются по имени разрешения (план HDC2, 1.3)
+    name: 'role-compare',
+    run: () => roleCompareViolations(roleCompares, JSON.parse(readFileSync(resolve(root, 'scripts/checks/role-compare-allowed.json'), 'utf8'))),
+  },
+  {
+    // исключения проверки администратора ещё нужны: список только сокращается (план HDC2, 0.3)
+    name: 'admin-guard',
+    run: () => staleAdminGuardAllowances(readText).map((path) => `${path}: исключение больше не нужно, снимите его в scripts/checks/admin-guard.mjs`),
   },
   {
     // белый список правил оформления только сокращается (план HDK1, Д13)

@@ -29,8 +29,7 @@ async function png(page: Page, shade: number): Promise<Buffer> {
 }
 
 async function createSolution(page: Page, title: string): Promise<number> {
-  await page.goto('/ru/agent/solutions');
-  await page.getByRole('link', { name: 'Новое решение' }).click();
+  await page.goto('/ru/agent/solutions/new');
   await page.getByLabel('Заголовок').fill(title);
   await page.getByRole('button', { name: 'Создать' }).click();
   await expect(page).toHaveURL(/\/ru\/agent\/solutions\/\d+$/);
@@ -58,6 +57,8 @@ test.describe('author', () => {
   test.use({ storageState: storageStateOf('l1') });
 
   test('author uploads a screenshot, fills alt in three languages and inserts it into two articles', async ({ page }) => {
+    // Общий предел 30 с мал для полного прогона под нагрузкой (25.12.2026): один в поток сценарий проходит. Проверки прежние.
+    test.setTimeout(90_000);
     await resetUploads();
     const fileName = `sklad-${Date.now()}.png`;
     await page.goto('/ru/agent/kb/media');

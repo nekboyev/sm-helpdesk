@@ -1,11 +1,12 @@
 'use server';
 
+import type { Refusal } from '@/app/[locale]/(agent)/agent/kb/_flow/KeptForm';
 import { resultRedirect } from '@/app/[locale]/(agent)/agent/kb/_flow/result-redirect';
 import { getLocale } from 'next-intl/server';
-import { SPACE_CODE_PATTERN } from '@/modules/hdk/api/constants';
+import { applyPolicyPreset, SPACE_CODE_PATTERN } from '@/modules/hdk/api/constants';
 import { isHdkError } from '@/modules/hdk/api/errors';
 import { isLocale } from '@/i18n/locales';
-import { deleteSection, listSpaces, moveArticle, moveSection, saveHelpSite, saveSection, saveSpace, saveSpaceSettings, setMemberLevel, setRoleLevel } from '@/modules/hdk/api/spaces';
+import { checkSiteDomain, createKnowledgeBase, deleteSection, moveArticle, moveSection, saveHelpSite, saveSection, saveSiteDomain, saveSpace, saveSpaceSettings, setMemberLevel, setRoleLevel, setSpaceArchived } from '@/modules/hdk/api/spaces';
 import { requireStaffActor } from '@/modules/hdu/api';
 
 // Действия экрана пространств базы знаний (веха K0, задача 5; ТЗ 18.5, 18.11; решения 0191 и 0193). Права, свежий
@@ -58,22 +59,22 @@ async function run(code: string, done: string, action: () => Promise<unknown>, c
   resultRedirect(`${back}?${result}${at ? `&at=${at}` : ''}`);
 }
 
-/** Новое пространство: только администратор портала, со свежим входом. */
-export async function createSpaceAction(form: FormData): Promise<void> {
+/** Новая база мастером из четырёх вопросов (план HDK3, Д1): только администратор портала, со свежим входом. */
+export async function createSpaceAction(_last: Refusal, form: FormData): Promise<Refusal> {
   const staff = await requireStaffActor();
   const page = await getLocale();
-  const code = text(form, 'code');
+  const address = text(form, 'address').toLowerCase();
+  const kind = text(form, 'kind');
   let target: string;
   try {
-    // Форма создания не правит существующее пространство: saveSpace по известному коду его изменил бы.
-    if ((await listSpaces(staff)).some((space) => space.code === code)) {
-      resultRedirect(`/${page}/agent/kb/spaces?error=exists`);
-    }
-    await saveSpace(staff, { code, names: namesOf(form), maxAudience: text(form, 'maxAudience') });
-    target = `/${page}/agent/kb/spaces/${safeCode(code)}?done=spaceCreated`;
+    const { code } = await createKnowledgeBase(staff, { names: namesOf(form), audience: text(form, 'audience'), kind, ...(address ? { address } : {}) });
+    // Дальше первый полезный экран: у документации API загрузка файла, у статей сама база.
+    target = kind === 'api' ? `/${page}/agent/kb/spaces/${code}/api` : `/${page}/agent/kb/spaces/${code}?done=spaceCreated`;
   } catch (error) {
     if (!isHdkError(error)) throw error;
-    target = `/${page}/agent/kb/spaces?error=${error.code === 'conflict' ? 'conflict_space' : error.code}`;
+    // Занятый адрес и неверный ввод: ответы мастера остаются на экране.
+    if (error.code === 'conflict' || error.code === 'invalid_input') return { error: error.code === 'conflict' ? 'exists' : error.code };
+    target = `/${page}/agent/kb/spaces/new?error=${error.code}`;
   }
   resultRedirect(target);
 }
@@ -82,7 +83,15 @@ export async function createSpaceAction(form: FormData): Promise<void> {
 export async function saveSpaceAction(form: FormData): Promise<void> {
   const staff = await requireStaffActor();
   const code = text(form, 'code');
-  await run(code, 'spaceSaved', () => saveSpace(staff, { code, names: namesOf(form), maxAudience: text(form, 'maxAudience') }));
+  await run(code, 'spaceSaved', () => saveSpace(staff, { code, names: namesOf(form), maxAudience: text(form, 'maxAudience'), ...(descriptionsOf(form) ? { descriptions: descriptionsOf(form) } : {}) }));
+}
+
+/** Архив базы и возврат (план HDK3, Ж2): администратор портала, со свежим входом. */
+export async function setSpaceArchivedAction(form: FormData): Promise<void> {
+  const staff = await requireStaffActor();
+  const code = text(form, 'code');
+  const archived = text(form, 'archived') === 'yes';
+  await run(code, archived ? 'spaceArchived' : 'spaceRestored', () => setSpaceArchived(staff, { code, archived }));
 }
 
 /** Уровень роли в пространстве: управляющий, со свежим входом, запись в журнал аудита. */
@@ -104,27 +113,37 @@ export async function setMemberLevelAction(form: FormData): Promise<void> {
  * Новый раздел или новое название и описание раздела. Название, занятое разделом того же родителя: отказ (долг 0193,
  * пункт 9). Описание до 300 знаков проверяет схема модуля, право управляющего пространством и база.
  */
-export async function saveSectionAction(form: FormData): Promise<void> {
+export async function saveSectionAction(_last: Refusal, form: FormData): Promise<Refusal> {
   const staff = await requireStaffActor();
   const code = text(form, 'code');
   const sectionId = text(form, 'sectionId');
   const descriptions = descriptionsOf(form);
-  await run(
-    code,
-    'sectionSaved',
-    () => saveSection(staff, { code, ...(sectionId ? { sectionId } : {}), parentId: nullable(text(form, 'parentId')), names: namesOf(form), ...(descriptions ? { descriptions } : {}) }),
-    'duplicate_section',
-    'sections',
-  );
+  let refused: unknown;
+  try {
+    await saveSection(staff, { code, ...(sectionId ? { sectionId } : {}), parentId: nullable(text(form, 'parentId')), names: namesOf(form), ...(descriptions ? { descriptions } : {}) });
+  } catch (error) {
+    // Повтор названия и неверный ввод форма показывает у себя, набранное цело; остальное ведёт run.
+    if (isHdkError(error) && (error.code === 'conflict' || error.code === 'invalid_input')) return { error: error.code === 'conflict' ? 'duplicate_section' : 'invalid_section' };
+    refused = error;
+  }
+  return run(code, 'sectionSaved', async () => { if (refused) throw refused; }, 'duplicate_section', 'sections');
 }
 
 /** Раздел выше или ниже среди соседей, либо под другого родителя; под родителя с разделом того же названия: отказ. */
+/** Строка и кнопка, на которую вернуть фокус (план HDK3, Ж3; HDK2 У21); значения не по образцу в адрес не попадают. */
+function movedParams(row: string, direction: string): string {
+  return /^[0-9a-f-]{1,36}$/i.test(row) ? `&moved=${row}&by=${direction === 'up' || direction === 'down' ? direction : 'place'}` : '';
+}
+
 export async function moveSectionAction(form: FormData): Promise<void> {
   const staff = await requireStaffActor();
   const code = text(form, 'code');
   const sectionId = text(form, 'sectionId');
   const direction = text(form, 'direction');
-  await run(code, 'sectionMoved', () => moveSection(staff, direction ? { sectionId, direction } : { sectionId, parentId: nullable(text(form, 'parentId')) }), 'duplicate_section', 'sections');
+  const position = text(form, 'position');
+  // Перенос под другой раздел оставляет фокус на итоге: строка оказывается в другом месте дерева.
+  const back = direction || position ? movedParams(sectionId, direction) : '';
+  await run(code, `sectionMoved${back}`, () => moveSection(staff, direction ? { sectionId, direction } : position ? { sectionId, position: Number(position) } : { sectionId, parentId: nullable(text(form, 'parentId')) }), 'duplicate_section', 'sections');
 }
 
 /**
@@ -139,8 +158,9 @@ export async function moveArticleAction(form: FormData): Promise<void> {
   if (!code || !/^\d{1,15}$/.test(section)) resultRedirect(`/${page}/agent/kb/spaces`);
   let result: string;
   try {
-    await moveArticle(staff, { number: Number(text(form, 'number')), direction: text(form, 'direction'), locale: isLocale(page) ? page : 'ru' });
-    result = 'done=articleMoved';
+    const direction = text(form, 'direction');
+    await moveArticle(staff, { number: Number(text(form, 'number')), ...(direction ? { direction } : { position: Number(text(form, 'position')) }), locale: isLocale(page) ? page : 'ru' });
+    result = `done=articleMoved${movedParams(text(form, 'number'), direction)}`;
   } catch (error) {
     if (!isHdkError(error)) throw error;
     result = `error=${error.code === 'conflict' ? 'conflict_space' : error.code}`;
@@ -171,12 +191,13 @@ export async function savePolicyAction(form: FormData): Promise<void> {
     const period = text(form, 'reviewPeriodDays');
     await saveSpaceSettings(staff, {
       code,
-      policy: {
+      // Готовый вариант (план HDK3, У9) разворачивается в правило; поля "Настроить" действуют у "своих настроек".
+      policy: applyPolicyPreset(text(form, 'preset') || 'custom', {
         steps: Number(text(form, 'steps')),
         selfPublish: form.has('selfPublish'),
         finalRoles: form.getAll('finalRoles').map(String),
         notifyEmail: form.has('notifyEmail'),
-      },
+      }),
       aiVisible: form.has('aiVisible'),
       // Пустое поле: без напоминания; не число отклонит схема модуля.
       reviewPeriodDays: period === '' ? null : Number(period),
@@ -202,11 +223,53 @@ export async function saveHelpSiteAction(form: FormData): Promise<void> {
   const remove = form.get('remove') !== null;
   let result: string;
   try {
-    await saveHelpSite(staff, { code, site: remove ? null : { code: text(form, 'siteCode'), accent: text(form, 'accent') } });
+    await saveHelpSite(staff, { code, site: remove ? null : { code: text(form, 'siteCode'), accent: text(form, 'accent'), ...lookOf(form) } });
     result = remove ? 'removed' : 'saved';
   } catch (error) {
     if (!isHdkError(error)) throw error;
     result = error.code === 'conflict' ? 'taken' : error.code;
   }
   resultRedirect(`/${page}/agent/kb/spaces/${code}?site=${result}`);
+}
+
+/** Блоки главной и ссылки подвала (план HDK3, Д2). Ссылка строкой "Название https://адрес": адрес это последнее слово. */
+function lookOf(form: FormData): { homeBlocks?: string[]; footerLinks?: { label: string; url: string }[] } {
+  if (!form.has('look')) return {};
+  const footerLinks = text(form, 'footerLinks').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const cut = line.lastIndexOf(' ');
+    return { label: line.slice(0, Math.max(cut, 0)).trim(), url: line.slice(cut + 1) };
+  });
+  return { homeBlocks: form.getAll('homeBlocks').map(String), footerLinks };
+}
+
+/** Свой домен сайта базы (план HDK3, Д3): задать или снять. */
+export async function saveDomainAction(form: FormData): Promise<void> {
+  const remove = form.get('remove') !== null;
+  await domainResult(form, async (staff, code) => {
+    await saveSiteDomain(staff, { code, domain: remove ? null : text(form, 'domain') });
+    return remove ? 'removed' : 'saved';
+  });
+}
+
+/** Портал сам открывает сайт по домену и запоминает, что увидел. */
+export async function checkDomainAction(form: FormData): Promise<void> {
+  await domainResult(form, async (staff, code) => {
+    await checkSiteDomain(staff, { code });
+    return 'checked';
+  });
+}
+
+async function domainResult(form: FormData, action: (staff: Awaited<ReturnType<typeof requireStaffActor>>, code: string) => Promise<string>): Promise<never> {
+  const staff = await requireStaffActor();
+  const page = await getLocale();
+  const code = safeCode(text(form, 'code'));
+  if (!code) resultRedirect(`/${page}/agent/kb/spaces`);
+  let result: string;
+  try {
+    result = await action(staff, code);
+  } catch (error) {
+    if (!isHdkError(error)) throw error;
+    result = error.code === 'conflict' && !form.has('domain') ? 'conflict' : error.code === 'conflict' ? 'taken' : error.code;
+  }
+  resultRedirect(`/${page}/agent/kb/spaces/${code}?domain=${result}`);
 }

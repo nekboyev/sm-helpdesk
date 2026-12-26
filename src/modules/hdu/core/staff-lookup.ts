@@ -119,7 +119,7 @@ export type StaffMember = {
 export async function staffDirectoryTx(opts: { writersOnly: boolean; userId?: string }): Promise<StaffMember[]> {
   // Продажи ведут обращения линии продаж (EXT1-5, решение 0348): их можно назначить, но только на эту линию.
   const roles: StaffMember['role'][] = opts.writersOnly ? ['agent_l1', 'agent_l2', 'care', 'admin', 'sales'] : ['agent_l1', 'agent_l2', 'care', 'product', 'admin', 'sales'];
-  const rows = await withIdentity({ type: 'system', job: 'identity.staff-directory' }, (tx) =>
+  const rows = await withIdentity({ type: 'system', job: 'identity.staff-directory', wide: 'portal' }, (tx) =>
     tx
       .select({
         userId: staff.userId,
@@ -137,6 +137,14 @@ export async function staffDirectoryTx(opts: { writersOnly: boolean; userId?: st
   );
   // Условие на роли выше отсекает служебные учётные записи AI-сотрудников.
   return rows as StaffMember[];
+}
+
+/** Заблокированные сотрудники: их открытые обращения снимает минутная задача (HDT2, Б22; решение 0678). */
+export async function blockedStaffIdsTx(): Promise<string[]> {
+  const rows = await withIdentity({ type: 'system', job: 'identity.staff-directory', wide: 'portal' }, (tx) =>
+    tx.select({ userId: staff.userId }).from(staff).where(eq(staff.state, 'passive')).orderBy(asc(staff.userId)),
+  );
+  return rows.map((row) => row.userId);
 }
 
 /** Сотрудники, на которых можно назначить обращение: действующие, кроме роли product. */

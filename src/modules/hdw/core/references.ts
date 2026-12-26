@@ -1,10 +1,14 @@
 import 'server-only';
+import { PERMISSIONS } from '@/modules/hdc/pref';
+import { asc, sql } from 'drizzle-orm';
+import type { Tx } from '@/db/client';
 import { type StaffActor, withActor } from '@/db/with-actor';
 import { tagsByIdTx, templatesByIdTx } from '@/modules/hdr/api';
 import { staffRoster } from '@/modules/hdu/api/automation';
 import { activeProblemNumbersTx } from '@/modules/hdp/api/links';
 import type { MacroAction } from '../macro-schema';
 import type { Conditions, RuleAction, RuleIssue } from '../rule-schema';
+import { macros, rules } from '../schema';
 import { endpointsByIdTx } from './webhooks';
 
 // Модуль hdw, слой core: ссылки действий правила и макроса на справочники (план M8, задачи 3, 5 и 6). Проверяются
@@ -12,7 +16,7 @@ import { endpointsByIdTx } from './webhooks';
 // при выполнении даёт отказ действия с кодом, а не сбой.
 
 /** Сотрудники, которые ведут обращения: исполнителем становится только такой (ТЗ 5.2: не product). */
-export const WRITER_ROLES: readonly string[] = ['agent_l1', 'agent_l2', 'care', 'admin', 'sales'];
+export const WRITER_ROLES: readonly string[] = PERMISSIONS['tickets.write'].roles;
 
 /**
  * Действия со ссылками, которых нет в справочниках. Путь отказа: actions.<номер>.<поле>. Адрес вебхука должен быть
@@ -53,6 +57,22 @@ export async function missingActionRefs(actor: StaffActor, actions: readonly (Ru
     }
   }
   return issues;
+}
+
+export type TagReference = { kind: 'rule' | 'macro'; id: string; name: string };
+
+/**
+ * Правила и макросы, которые называют тег в условиях или действиях (план HDR2, 1.5). Ищется идентификатор в сохранённом
+ * тексте: так видно и правило, которое нынешняя схема уже не принимает.
+ */
+export async function tagReferencesTx(tx: Tx, tagId: string): Promise<TagReference[]> {
+  const inRules = await tx
+    .select({ id: rules.ruleId, name: rules.name })
+    .from(rules)
+    .where(sql`strpos(${rules.conditions}::text || ${rules.actions}::text, ${tagId}) > 0`)
+    .orderBy(asc(rules.orderNo));
+  const inMacros = await tx.select({ id: macros.macroId, name: macros.name }).from(macros).where(sql`strpos(${macros.actions}::text, ${tagId}) > 0`).orderBy(asc(macros.orderNo));
+  return [...inRules.map((row) => ({ kind: 'rule' as const, ...row })), ...inMacros.map((row) => ({ kind: 'macro' as const, ...row }))];
 }
 
 /** Правила с неработающими ссылками: идентификатор правила и пути отказов в нём. Исправные правила в ответ не входят. */

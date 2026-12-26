@@ -8,7 +8,7 @@ import type { Locale } from '@/i18n/locales';
 import { clientSolutionPage } from '@/modules/hdk/api/client';
 import { searchKb } from '@/modules/hdk/api/kb-search';
 import { SIMILAR_MAX, similarTo } from '@/ui/reader/similar';
-import { clientHelpArticle, clientHelpArticleLinks, helpArticlePath, helpPrintPath, helpSectionPath } from '@/modules/hdk/api/reader';
+import { clientHelpArticle, clientHelpArticleLinks, clientHelpNav, helpArticlePath, helpPrintPath, helpSectionPath } from '@/modules/hdk/api/reader';
 import { listActiveModules } from '@/modules/hdr/api';
 import { noteArticleView } from '@/modules/hdk/api/article-metrics';
 import { requireClientActor } from '@/modules/hdu/api';
@@ -21,6 +21,8 @@ import { ArticleToc } from '@/ui/reader/ArticleToc';
 import { docOutline, TOC_MIN_HEADINGS } from '@/ui/doc/outline';
 import { DocView } from '@/ui/doc/DocView';
 import { docCodeLabels } from '@/ui/doc/code-labels';
+import { ApiNavList } from '@/ui/reader/ApiNav';
+import { ReaderNavList } from '@/ui/reader/ReaderNav';
 import { ArticlePager } from '@/ui/reader/ArticlePager';
 import { ArticleList } from '@/ui/reader/ArticleList';
 import { Breadcrumbs } from '@/ui/reader/Breadcrumbs';
@@ -86,7 +88,7 @@ export default async function SolutionPage({ params, searchParams }: { params: P
         {found.replacement && (
           <p className="flex flex-wrap items-center justify-center gap-x-2 px-4 pb-6 text-center" data-testid="solution-replacement">
             <span>{tr('archived.replacement')}</span>
-            <ReaderLink href={found.replacement.href} className="inline-flex min-h-11 items-center font-semibold text-link underline underline-offset-2 wrap-anywhere">
+            <ReaderLink href={found.replacement.href} className="inline-flex min-h-target items-center font-semibold text-link underline underline-offset-2 wrap-anywhere">
               {found.replacement.title}
             </ReaderLink>
           </p>
@@ -95,6 +97,7 @@ export default async function SolutionPage({ params, searchParams }: { params: P
     );
 
   const article = found;
+  const tree = article.api ? null : await clientHelpNav(client, { space: article.space.code, section: article.crumbs.at(-1)?.number ?? null, locale });
   const page = await clientSolutionPage(client, { ref: `${article.number}-${article.slug}`, locale });
   const similar = await similarTo(searchKb(client.actor, { text: article.title, locale, limit: SIMILAR_MAX + 1 + article.more.length, like: article.number }), [article.number, ...article.more.map((card) => card.number)]);
   // Между двумя чтениями статью могли снять: тогда её нет.
@@ -131,6 +134,7 @@ export default async function SolutionPage({ params, searchParams }: { params: P
               {moduleNames.length > 0 && <span>{t('module', { module: moduleNames.join(', ') })} · </span>}
               {t('updated', { date: d.date(solution.publishedOn) })}
               {solution.productVersion && <span> · {t('productVersion', { version: solution.productVersion })}</span>}
+              {article.changedIn && <> · <Link href={`/help/releases/${article.changedIn}`} className="text-link underline underline-offset-2">{tr('article.changedIn', { version: article.changedIn })}</Link></>}
             </p>
           </header>
           {/* "Коротко" первым блоком (KB-61, веха K1, задача 2): ответ одним-двумя предложениями из опубликованной копии. */}
@@ -153,20 +157,20 @@ export default async function SolutionPage({ params, searchParams }: { params: P
             </Alert>
           )}
           {outline.length >= TOC_MIN_HEADINGS && (
-            <details className="rounded-card bg-card px-4 shadow-hairline laptop:hidden">
+            <Card asChild className="px-4 laptop:hidden"><details>
               <summary className="cursor-pointer rounded-control py-3 font-semibold text-link outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {tr('toc.label')}
               </summary>
               <ol lang={solution.locale} className="divide-y divide-border pb-2">
                 {outline.map((item) => (
                   <li key={item.id}>
-                    <a href={`#${item.anchor}`} className="flex min-h-11 items-center rounded-control py-2 text-sm text-link wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    <a href={`#${item.anchor}`} className="flex min-h-target items-center rounded-control py-2 text-sm text-link wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                       {item.text}
                     </a>
                   </li>
                 ))}
               </ol>
-            </details>
+            </details></Card>
           )}
           <Card>
             <CardContent className="pt-6 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24" lang={solution.locale}>
@@ -196,13 +200,23 @@ export default async function SolutionPage({ params, searchParams }: { params: P
           </Card>
         </div>
         <aside className="flex min-w-0 flex-col gap-4 laptop:col-start-2 laptop:row-span-2 laptop:row-start-1">
+          {tree && (
+            <Card asChild className="p-2"><nav aria-label={tr('tree')}>
+              <ReaderNavList tree={tree} current={article.number} locale={locale} hrefs={{ section: (number, slug) => helpSectionPath(locale, number, slug), article: (number, slug) => helpArticlePath(locale, number, slug) }} />
+            </nav></Card>
+          )}
+          {article.api && (
+            <Card asChild className="p-2"><nav aria-label={tr('api.nav')}>
+              <ApiNavList tree={article.api} current={article.number} locale={locale} hrefOf={(item) => helpArticlePath(locale, item.number, item.slug)} />
+            </nav></Card>
+          )}
           <ArticleToc label={tr('toc.label')} items={outline} />
           <Card className="flex flex-col gap-2 p-4">
             <SectionTitle size="sub">{th('saveArticle')}</SectionTitle>
             {/* Версия для печати (поток Г, задача Г3): отдельная страница на общем компоненте PrintArticle. */}
             <div id="export"><ExportActions target="article" number={article.number} locale={locale} /></div>
             <p>
-              <ReaderLink href={helpPrintPath(locale, article.number, article.slug)} className="inline-flex min-h-11 items-center font-semibold text-link underline underline-offset-2">
+              <ReaderLink href={helpPrintPath(locale, article.number, article.slug)} className="inline-flex min-h-target items-center font-semibold text-link underline underline-offset-2">
                 {tr('print.link')}
               </ReaderLink>
             </p>

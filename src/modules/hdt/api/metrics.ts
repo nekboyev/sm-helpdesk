@@ -53,6 +53,8 @@ export {
   type SlaBreakdownItem,
   type SlaBreakdown,
   getSlaBreakdown,
+  getPickupBreakdown,
+  type PickupBreakdown,
   ORG_SLA_DAYS,
   type OrgSlaSummary,
   orgSlaSummary,
@@ -79,8 +81,6 @@ export {
 export {
   canSeePilot,
   isPilotOrg,
-  resolutionTarget,
-  saveResolutionTarget,
   setPilotOrg,
   type PilotRow,
   type Rule83,

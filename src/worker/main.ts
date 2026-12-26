@@ -62,7 +62,9 @@ import { runContactJobs } from '@/modules/hdt/api/contact-jobs';
 import { purgeExpiredReviewDrafts } from '@/modules/hdt/api/contact-quality';
 import { noticeClientAttention } from '@/modules/hdt/api/client-health';
 import { isHdtError, scanAttachment, sweepAttachments, ticketsMinute } from '@/modules/hdt/api/jobs';
+import { runSlaRecalcJob } from '@/modules/hdt/api/sla-recalc';
 import { chatMinute } from '@/modules/hdt/api/chat';
+import { releaseBlockedStaffTickets } from '@/modules/hdt/api/staff-release';
 import { exportStaffKpiToHrm } from '@/modules/hdt/api/staff-kpi';
 import { syncOrgBilling } from '@/modules/hdu/api/billing';
 import { syncHrmWorkdays } from '@/modules/hdu/api/hrm';
@@ -76,6 +78,7 @@ import { syncDevTasks } from '@/modules/hdw/api/dev-task-jobs';
 import { cleanupWebhookDeliveries, dispatchWebhooks, handleWebhookEvent, hasDueDeliveries, wakeWebhooks } from '@/modules/hdw/api/webhook-jobs';
 import { cleanupAuthRows } from '@/modules/hdu/api/maintenance';
 import { runCdnPurgeJob } from './cdn-jobs';
+import { runAdminActionJob, runAdminDigest } from './admin-alerts';
 import { opsWatch } from './ops-watch';
 import { registerSearch } from './search';
 import { runSearchReindexJob, searchReconcile, searchSyncTick } from './search-jobs';
@@ -105,6 +108,8 @@ export const SCHEDULES = [
   // Опрос таск-менеджера Smartup (FR-DEV-04): раз в 15 минут; в ручном режиме задание ничего не делает.
   { name: 'devtasks.sync', cron: '*/15 * * * *', tz: 'UTC' },
   { name: 'ops.watch', cron: '*/5 * * * *', tz: 'UTC' },
+  // Сводка действий администратора за неделю (план HDC2, 0.2; решение 0656): понедельник, 09:10 по Ташкенту.
+  { name: 'ops.admin_digest', cron: '10 9 * * 1', tz: 'Asia/Tashkent' },
   // Отметка "фоновый процесс жив" для /api/ready/worker (план подготовки M9, решение 5).
   { name: 'ops.heartbeat', cron: '* * * * *', tz: 'UTC' },
   { name: 'maintenance.cleanup', cron: '0 3 * * *', tz: 'Asia/Tashkent' },
@@ -565,6 +570,14 @@ export async function startWorker(opts: WorkerOptions = {}): Promise<{ stop(): P
         `Обращения: нарушено сроков ${breached}, вернулось отложенных ${unsnoozed}, напомнили клиентам ${reminded}, закрыто автоматически ${closed}, досчитано сроков ${refreshed}`,
       );
     void presenceRemoved;
+    // Обращения заблокированных сотрудников возвращаются в очередь (HDT2, Б22). Сбой не обрывает остальную задачу.
+    try {
+      const released = await releaseBlockedStaffTickets(actor('tickets.minute'));
+      if (released > 0) console.info(`Обращения: снято с заблокированных сотрудников ${released}`);
+    } catch (error) {
+      logEvent('warn', 'staff.release_failed', { error });
+      failedSteps.push('staff-release');
+    }
     // Онлайн-чат (веха C3): "Не на линии" без рабочего места, распределение ждущих чатов, молчание 10 минут.
     // Сбой шага чата не обрывает остальную минутную задачу (проверка C3, находка 5).
     try {
@@ -587,6 +600,10 @@ export async function startWorker(opts: WorkerOptions = {}): Promise<{ stop(): P
     // Сбой шага (сроки, автозакрытие, чат) не обрывает остальные, но задача завершается ошибкой после всех: её видит
     // сигнал дежурным jobs_failed задачи ops.watch (разбор модуля hdt, план MR1, пункт Б).
     if (failedSteps.length > 0) throw new Error(`tickets.minute: не выполнены шаги ${failedSteps.join(', ')}`);
+  }));
+  await boss.work('tickets.sla_recalc', polling, ([job]) => timedJob('tickets.sla_recalc', async () => {
+    const { checked, changed } = await runSlaRecalcJob(actor('tickets.sla_recalc'), job?.data);
+    console.info(`Сроки обращений: проверено ${checked}, пересчитано ${changed}`);
   }));
   await boss.work('outbox.dispatch', polling, () => timedJob('outbox.dispatch', async () => {
     // При остановке процесса запуск прекращает работу между письмами: захваченные строки не ждут 5 минут.
@@ -653,6 +670,10 @@ export async function startWorker(opts: WorkerOptions = {}): Promise<{ stop(): P
     const sent = await opsWatch(actor('ops.watch'));
     if (sent.length > 0) logEvent('warn', 'ops.alerts_sent', { codes: sent });
   }));
+  await boss.work('ops.admin_action', polling, ([job]) => timedJob('ops.admin_action', async () => {
+    if (job) await runAdminActionJob(actor('ops.admin_action'), { id: job.id, data: job.data });
+  }));
+  await boss.work('ops.admin_digest', polling, () => timedJob('ops.admin_digest', () => runAdminDigest(actor('ops.admin_digest'))));
   // Индекс поиска (план W6): построители модулей, разбор очереди и ночная сверка. Без Typesense очередь очищается.
   registerSearch();
   await boss.work('search.sync', polling, () => timedJob('search.sync', () => searchSyncTick(actor('search.sync'), { stopped: () => stopping })));

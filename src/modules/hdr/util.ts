@@ -22,7 +22,11 @@ export function canKeepPlaybooks(staff: { staffRole: string; isLead: boolean }):
   return staff.isLead || (PLAYBOOK_KEEPERS as readonly string[]).includes(staff.staffRole);
 }
 
+/** Ключи объекта по порядку: jsonb из базы хранит ключи в своём порядке, а форма и файл в своём. */
+export const stable = (value: unknown): string =>
+  JSON.stringify(value, (_key, item: unknown) => (item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item));
+
 // Поиск по "/" нужен и полю ответа в браузере: общие функции лежат в src/lib/templates.ts.
-export { filterTemplates, renderTemplate, SHORTCUT_PATTERN, searchTemplates, slashQuery } from '@/lib/templates';
+export { filterTemplates, renderTemplate, SHORTCUT_PATTERN, searchTemplates, slashQuery, wrongVariable } from '@/lib/templates';
 
 export { DAY_NAME_MAX, parseHolidays, type ParsedHolidays } from '@/lib/sla-holidays';

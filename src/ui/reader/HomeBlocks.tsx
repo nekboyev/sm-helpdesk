@@ -2,12 +2,11 @@ import { ChevronRight } from 'lucide-react';
 import { SectionLabel } from '@/ui/components/typography';
 import { ArticleCard, type ReaderArticleItem } from './ArticleList';
 import { ReaderLink } from './ReaderLink';
+import { Card } from '@/ui/components/card';
 
 // Блоки главной открытой справки по макету 18.9 (план KB1, решение 7): "Популярное" и "Что нового". Данные готовит
 // страница (kb/page.tsx): популярное из app.kb_public_popular от посетителя, выпуски из publicReleases. Вид по холсту
 // "Smartup Hub" (план U2, шаг U2-5а; метки Г3, Г4): карточка с подписью внутри, строки с подсветкой под указателем.
-
-const CARD = 'flex min-w-0 flex-col gap-1 rounded-card bg-card px-2 pb-2 pt-4 shadow-hairline';
 
 /** "Популярное": до шести статей открытой справки. Пустой список: блока нет. */
 export function PopularList({ title, items }: { title: string; items: ReaderArticleItem[] }) {
@@ -32,7 +31,7 @@ export function WhatsNew({
 }) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="reader-whats-new" data-testid="reader-whats-new" className={CARD}>
+    <Card asChild className="flex min-w-0 flex-col gap-1 px-2 pb-2 pt-4"><section aria-labelledby="reader-whats-new" data-testid="reader-whats-new">
       <SectionLabel id="reader-whats-new" className="px-2">
         {title}
       </SectionLabel>
@@ -41,7 +40,7 @@ export function WhatsNew({
           <li key={item.href} className="min-w-0">
             <ReaderLink
               href={item.href}
-              className="flex min-h-11 flex-col justify-center gap-1 rounded-control px-2 py-2.5 outline-none hover:bg-card-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-target flex-col justify-center gap-1 rounded-control px-2 py-2.5 outline-none hover:bg-card-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               {/* Выпуск читается фразой "Версия 5.13 от 02.12.2026"; на экране метка версии и дата. */}
               <span className="sr-only">{releaseLabel.replace('{version}', item.version).replace('{date}', item.date)}</span>
@@ -58,10 +57,10 @@ export function WhatsNew({
           </li>
         ))}
       </ul>
-      <ReaderLink href={all.href} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 font-semibold text-link outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <ReaderLink href={all.href} className="inline-flex min-h-target items-center gap-1.5 self-start rounded-control px-2 font-semibold text-link outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {all.label}
         <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
       </ReaderLink>
-    </section>
+    </section></Card>
   );
 }

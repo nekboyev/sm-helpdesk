@@ -1,8 +1,11 @@
 import 'server-only';
 import * as z from 'zod';
 import { type ClientActor, withActor } from '@/db/with-actor';
-import { consumeRateLimit, FRESH_SIGN_IN_SEC, isFresh, rateKey, readSetting, writeSettingTx } from '@/modules/hdc/api';
-import { cleanUserText, RATE_RULES } from '@/modules/hdc/pref';
+import { adminGuards, consumeRateLimit, rateKey, readFunction, writeSettingTx } from '@/modules/hdc/api';
+import { clientSurveyEnabled } from '@/modules/hdu/api/orgs';
+import { NPS_SURVEY } from '../functions';
+import { cleanUserText } from '@/modules/hdc/pref';
+import { RATE_RULES } from './rate-rules';
 import { readSlaConfig } from '@/modules/hdr/api';
 import { namesOf, type StaffContext } from '@/modules/hdu/api';
 import { orgFacts } from '@/modules/hdu/api/orgs';
@@ -27,6 +30,8 @@ export const NPS_ROW_CAP = 20_000;
 export const NPS_DETRACTORS_LIMIT = 200;
 export { NPS_REVIEW_MAX };
 
+const { requireFreshAdmin } = adminGuards(HdtError);
+
 const answerInput = z.strictObject({
   score: z.coerce.number().int().min(0).max(10),
   // Комментарий из одних пробелов считается пустым: человек его не писал.
@@ -38,19 +43,21 @@ const answerInput = z.strictObject({
  * клиента не спрашивают дважды. Включает администратор после сверки с ним.
  */
 export async function npsSurveyEnabled(): Promise<boolean> {
-  return (await readSetting(NPS_SURVEY_SETTING)) === true;
+  return readFunction(NPS_SURVEY);
 }
+
+/** Опрос открыт клиенту: включён для портала и не выключен у его организации (решение 0658). */
+const surveyOpen = async (actor: ClientActor): Promise<boolean> => (await npsSurveyEnabled()) && (await clientSurveyEnabled(actor));
 
 /** Показать ли участнику карточку опроса на главной кабинета. Опрос выключен: нет. */
 export function npsPrompt(ctx: { actor: ClientActor }, now: Date = new Date()): Promise<boolean> {
   if (ctx?.actor?.type !== 'client') throw new HdtError('forbidden');
-  return npsSurveyEnabled().then((on) => (on ? npsPromptTx(ctx.actor, now) : false));
+  return surveyOpen(ctx.actor).then((on) => (on ? npsPromptTx(ctx.actor, now) : false));
 }
 
 /** Включить или выключить опрос: администратор со свежим входом, журнал settings.changed той же транзакцией. */
 export async function saveNpsSurvey(ctx: StaffContext, input: unknown): Promise<void> {
-  if (ctx?.actor?.type !== 'staff' || ctx.actor.staffRole !== 'admin') throw new HdtError('forbidden');
-  if (!isFresh(ctx, new Date(), FRESH_SIGN_IN_SEC)) throw new HdtError('stale_session');
+  requireFreshAdmin(ctx);
   const data = parseInput(z.strictObject({ enabled: z.boolean() }), input);
   await withActor(ctx.actor, (tx) => writeSettingTx(tx, NPS_SURVEY_SETTING, data.enabled));
 }
@@ -59,14 +66,14 @@ export async function saveNpsSurvey(ctx: StaffContext, input: unknown): Promise<
 export async function answerNps(ctx: { actor: ClientActor }, input: unknown, now: Date = new Date()): Promise<void> {
   if (ctx?.actor?.type !== 'client') throw new HdtError('forbidden');
   const data = parseInput(answerInput, input);
-  if (!(await npsSurveyEnabled())) throw new HdtError('forbidden');
+  if (!(await surveyOpen(ctx.actor))) throw new HdtError('forbidden');
   await answerNpsTx(ctx.actor, { score: data.score, comment: data.comment ?? null, channel: 'portal' satisfies NpsChannel }, now);
 }
 
 /** "Спросить позже": на 14 дней, второй раз до следующего окна. */
 export async function postponeNps(ctx: { actor: ClientActor }, now: Date = new Date()): Promise<void> {
   if (ctx?.actor?.type !== 'client') throw new HdtError('forbidden');
-  if (!(await npsSurveyEnabled())) throw new HdtError('forbidden');
+  if (!(await surveyOpen(ctx.actor))) throw new HdtError('forbidden');
   await postponeNpsTx(ctx.actor, now);
 }
 

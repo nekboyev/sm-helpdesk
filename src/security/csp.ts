@@ -14,9 +14,9 @@ export const VIDEO_FRAME_SRC = ['https://www.youtube-nocookie.com', 'https://pla
 const LOCALE_PART = `(?:${LOCALES.join('|')})`;
 /**
  * Страницы статей: статья кабинета /help/a/{номер}-{slug}, статья открытой справки /kb/a/{номер}-{slug} (веха K3,
- * задача Б1), решение на рабочем месте и его предпросмотр.
+ * задача Б1), статья базы знаний для чтения сотрудником (план HDK3, Б1), решение на рабочем месте и его предпросмотр.
  */
-const VIDEO_PAGE = new RegExp(`^/${LOCALE_PART}/(?:(?:help|kb)/a/[1-9][0-9]{0,11}(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?|agent/solutions/[0-9]{1,12}(?:/preview)?)$`);
+const VIDEO_PAGE = new RegExp(`^/${LOCALE_PART}/(?:(?:help|kb)/a/[1-9][0-9]{0,11}(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?|agent/kb/read/a/[1-9][0-9]{0,11}(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?|agent/solutions/[0-9]{1,12}(?:/preview)?)$`);
 
 /** Страница статьи, на которой читатель может открыть кадр видео: только ей политика даёт frame-src сайтов видео. */
 export function isVideoPagePath(pathname: string): boolean {
@@ -171,6 +171,16 @@ export function edgeCacheOverride(pathname: string, search: string, headers: Hea
   const publicHelp = /^\/[a-z]{2}\/kb(?:\/|$)/.test(pathname) && !/^\/[a-z]{2}\/kb\/search(?:\/|$)/.test(pathname);
   if (!publicHelp && !publicReleaseResource.test(pathname)) return null;
   return search !== '' || ROUTER_DATA_HEADERS.some((name) => headers.has(name)) ? 'no-store' : null;
+}
+
+/**
+ * Кеш Cloudflare на домене базы (план HDK3, Д7). Правила next.config.ts смотрят на адрес запроса, а короткий адрес домена
+ * под них не подходит, поэтому срок ставит прокси по внутренней странице. Набор тот же: страницы справки без поиска,
+ * файлов и Markdown, список релизов и релиз; строка запроса и данные маршрутизатора не кешируются.
+ */
+export function siteEdgeCache(page: string, search: string, headers: Headers): string {
+  const cached = new RegExp(`^/${LOCALE_PART}/(?:kb(?:/(?!search(?:/|$)|a/[^/]+/(?:files|markdown)(?:/|$)|a/[^/]+[.]md$).*)?|releases(?:/${releaseVersion})?)$`).test(page);
+  return cached && edgeCacheOverride(page, search, headers) === null ? EDGE_CACHE_PUBLIC : 'no-store';
 }
 
 export function staticHeaderRules(locales: readonly string[]): HeaderRule[] {

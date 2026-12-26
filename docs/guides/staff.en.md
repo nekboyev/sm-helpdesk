@@ -6,8 +6,8 @@ The Smartup Hub workspace opens at the portal address, section `/agent`. Button 
 
 1. The administrator sends an invitation by email. Open the link (it works for 24 hours), on the «Set your password» page fill in «Password» and «Password again» and press «Save password». The password is at least 12 characters, the portal does not accept common passwords.
 2. Sign in on the «Staff sign-in» page: «Email», «Password», «Sign in».
-3. If the administrator has turned the second factor on («Settings», «Staff»), on the first sign-in the portal shows «Set up the second factor»: scan the QR code with an authenticator app (Google Authenticator, Aegis or another), enter «Code from the app» and press «Confirm».
-4. With the second factor on, every sign-in takes the password and a code from the app; with it off, the password only. A session lasts 7 days and ends earlier after 24 hours without activity. After five wrong codes the check closes for 15 minutes.
+3. On the first sign-in the portal shows «Set up the second factor»: scan the QR code with an authenticator app (Google Authenticator, Aegis or another), enter «Code from the app» and press «Confirm».
+4. Every sign-in takes the password and a code from the app. A session lasts 7 days and ends earlier after 24 hours without activity. After five wrong codes the check closes for 15 minutes.
 
 To change the password: user menu, «My profile», block «Password», button «Change password». After the change all sessions end, sign in again. Lost the phone with codes: the administrator resets your access and you get a new link.
 
@@ -98,7 +98,7 @@ During a call, select the response, check the next step and save it. In chat, ve
 ## 3. Reply to the client and internal note
 
 1. In «Where to write» choose «Reply to client» or «Internal note». The client never sees a note.
-2. The «Template» button or `/` with a template code at the start of a line inserts a prepared text.
+2. The «Template» button or `/` with a template code at the start of a line inserts a prepared text. The client name, number and subject are already filled in. The «no translation» mark means the Russian text will be inserted.
 3. Tick «Waiting for the client» if work cannot go on without the client's answer: the request moves to waiting and the deadline pauses.
 4. Press «Send» (for a note «Save note»). If the client answered or the status changed while you were writing, the portal shows the changes and the button «Send anyway».
 
@@ -135,6 +135,30 @@ In the command palette you can type a request number and open it at once.
 
 ## 6. Solutions and publishing
 
+**Reading.** In the Knowledge group, Knowledge base opens the reading view. The tree on the left shows the spaces, sections and articles you can access, internal ones included. The Search article text field searches the full text, not only titles. Next to the date you can see who can read the article. Releases under the tree include internal ones. A question without an answer reaches the authors in Knowledge gaps without your name.
+
+**New article in one click.** Open a space or section and press New article: a draft opens right there. Authors see this button. The article page is the text and tabs: Review (readiness, approval and publishing), Properties (module, type, place, tags, archive), History, Links and Performance.
+
+**Editor.** The "/" command works in any paragraph, after text as well. The handle on the left moves a block with the mouse. Markdown pasted from the clipboard turns into headings, lists and tables; pasting with Shift keeps it as plain text. Rare toolbar buttons are under "More".
+
+**New knowledge base.** An administrator opens the knowledge base "Settings" and presses "New knowledge base": the name, who reads it, what is inside and the address. The portal sets the rest, and you can change it later in the space settings.
+
+**Your own domain.** In the settings of a public space enter a subdomain such as docs.example.com, create the CNAME record shown on the screen in Cloudflare and press "Check". Once the status is "Working", old links lead to the new address. Sign-in and the client account stay on the portal.
+
+**API documentation.** In a space of this kind open "API documentation" and upload an OpenAPI file. The screen shows what will change for readers. Send the version for review: the reviewer makes one decision for all methods. Addresses of existing methods do not change after publishing. If the API server domain is not allowed, the screen names it and an administrator adds it in the knowledge settings.
+
+**Article dates.** On the properties tab a publisher changes the owner, asks for a check against the product and sets the day the article is archived. With a replacement article the old address leads to it. The review page has a button that cancels a scheduled publication.
+
+**Import.** A space manager drops a file on a section in the knowledge base tree or uses "Import here" below it. The drafts appear in that section.
+
+**Tags.** A space manager renames and deletes tags in the knowledge base settings, on the "Tags" tab.
+
+**Old addresses.** If an old help link does not open, a portal administrator adds it in the knowledge base settings, on the "Old addresses" tab: the old link and the number of the article it should lead to. The tab also shows how many times the address was used and marks pages closed to visitors.
+
+**Archiving a base.** When a knowledge base is no longer needed, a portal administrator opens its card in the knowledge base settings and archives it. Its articles, site and search close for clients, visitors and staff; the base manager still sees it with an "Archived" mark. Restoring the base opens everything as it was. The default bases (Help, For clients, Internal) cannot be archived.
+
+**A typo in a published release.** Open the release and use "Correct text". Enter the reason and correct the title, the introduction or an item. Emails are not sent again. The version, the date and the audience do not change.
+
 **Releases.** Product owners and admins can search by version, text, task reference or SUP number. Filter by state, audience, module and change type. The back link preserves these filters.
 
 Set the draft version, date and audience. Switch between RU, UZ and EN for all text. Removing an item affects every language. Under internal links, search by number or title, find version matches or open the tickets of a selected task. Use the plus button to choose each source. Saving the draft also saves link changes. Links stay internal and leave source statuses unchanged. Keep customer details out of the release text. Check readiness before publishing. Published releases are read-only.
@@ -143,7 +167,7 @@ Set the draft version, date and audience. Switch between RU, UZ and EN for all t
 
 Start with Overdue or Today. Follow-up reviews of urgent edits are due in three working days. For freshness checks, the date is when the article verification expires. Open the title to read the article. If it is still accurate, click Still accurate in the queue. This extends verification and removes the task while keeping your filters. To find tasks beyond the first 50 per type, narrow the search by title, number or language.
 
-1. The «Solutions» tab next to «Articles» in the «Knowledge base» section («Knowledge» group): «My tasks» (your drafts and solutions under review) and «All solutions».
+1. The list of all articles: «All articles» under the tree or the tab with that name. A solution is an article type: pick it with the type filter. Article performance for a period is under «Reports».
 2. A new solution: «New solution», then «Create». From a request: «Publish as a solution».
 3. The editor saves by itself («All changes saved»). Write the steps so that a client can repeat them without support.
 4. On the right is «Ready to publish»: title, module, at least one step, the text check. If the check found a phone, tax number or server address, remove it or mark that it is not client data.
@@ -189,7 +213,7 @@ The three preset rules (P1 message to the on-call staff, breached deadline, low 
 
 **Webhooks.** An address labelled «Not responding» did not accept its last delivery; administrators get one notification per outage. The address is not turned off: deliveries wait. When the receiver is fixed, press «Retry failed in the last day» on the address page.
 
-**Do not assign to me until.** Before your leave, open «My profile», set the last day of your absence in the «Do not assign to me until» block and press «Save». Up to and including that day, rules do not assign requests to you and round robin skips you. Colleagues can still assign you by hand. The administrator sees the mark in the «Staff» settings section and can set or remove it on the staff card.
+**Do not assign to me until.** Before your leave, open «My profile», set the last day of your absence in the «Do not assign to me until» block and press «Save». Up to and including that day, rules do not assign requests to you and round robin skips you. Requests you already handle stay with you: hand them over yourself before you leave. Colleagues can still assign you by hand. The administrator sees the mark in the «Staff» settings section and can set or remove it on the staff card.
 
 ## 9. Metrics
 
@@ -207,9 +231,9 @@ The «Settings» gear on the right of the top bar (on a narrow screen, the «Set
 |---|---|
 | «Staff» | «Invite a staff member», role, line lead, blocking and access reset; «Send again» and «Revoke» on a pending invitation; the «What each role can do» section |
 | «Smartup servers» | Servers clients sign in through, and widget settings |
-| «Targets and working hours» | Deadlines by priority with one «Save deadlines» button and a deadline check before saving, the time zone and weekly schedule, holidays and special days, the second line pickup time, reminder and auto-close deadlines |
-| «Reply templates» | Templates in three languages: «Add template» |
-| «Tags» | Tag names and colors |
+| «Targets and working hours» | Four tabs. «Targets»: deadlines by priority with one «Save deadlines» button, a deadline check before saving, on-time goals and client categories. «Working hours»: the time zone, weekly schedule, holidays and special days. «Lines and channels»: second line pickup, sales, live chat, callback and unidentified tickets. «Reminders and auto-close», the assignee notification about a close deadline |
+| «Reply templates» | Templates in three languages: «Add template». «Insert variable» adds the client name, ticket number or subject, staff member name or organization |
+| «Tags» | Tag names and colors, a note on when to use a tag, new tags in 7 days, «Merge» |
 | «Notifications and email» | Support addresses, on-call staff, the on-call bot, spam |
 | «Webhooks» | Addresses for request events |
 | «Solutions» | Domains solutions may link to, the AI call limit, the Smartup version, articles drafted with AI |
@@ -220,6 +244,17 @@ Holidays and special days are entered as a list per year, one line per day. Holi
 On the Telegram tab of «Channels», the «Check» button asks Telegram whether the bot responds, whether the webhook points to the portal address, how many messages wait for delivery, when the last error happened and whether group privacy mode is on. The check changes nothing.
 
 The pilot reference data (modules, holidays, templates, playbooks, staff) is loaded on the server with `hub seed:pilot`: see `docs/runbooks/launch.md`.
+
+After changing the schedule or holidays, open “Targets of open tickets” and press “Check tickets”. The portal shows how many tickets will get a new deadline. “Recalculate” moves them to the new schedule: the promised minutes and days stay the same, and so do breach marks.
+
+### Product modules
+
+In settings, open “Product modules”. The list has the same order in which customers choose a module.
+
+1. Press “Add module”, enter the code used in Smartup and the name in Russian. Without a translation customers see the Russian name. Modules without one are listed under “Not translated”.
+2. The arrows change the order in the “Active” list when no search is applied.
+3. “Hide” removes the module from selection. The dialog shows how many tickets, templates and rules use it: it stays there. Restore it from the “Hidden” list.
+4. To change many modules, press “Download file”, edit it and choose “Import file”. “Check file” shows the changes, and the catalog stays the same until you press “Import”. “Replace the catalog” hides modules missing from the file.
 
 ## 11. AI assistant
 

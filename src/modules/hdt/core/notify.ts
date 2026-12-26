@@ -6,6 +6,7 @@ import { replyConfig } from '@/modules/hdn/api/inbound';
 import { type AiChannelAnswer, replyChannels } from '@/modules/hdc/api';
 import { enqueueTx, TELEGRAM_TEMPLATES } from '@/modules/hdn/api/outbox';
 import { organizationName, replyRoles } from '@/modules/hdu/api/recipients';
+import { SERVICE_ORG_ID } from '@/modules/hdu/pref';
 import { aiCallbackData, aiLinkToken } from '../ai-link';
 import { csatCallbackData, csatToken } from '../csat-link';
 import { CHANNEL_SOURCES, type TicketMode, type TicketStatus, UNSOLVED_RESOLUTIONS, type Visibility } from '../pref';
@@ -34,7 +35,10 @@ export type TicketNotice = {
     | 'unidentified_ack'
     | 'mention'
     | 'sla_breach'
+    | 'sla_soon'
+    | 'pickup_overdue'
     | 'snooze_returned'
+    | 'ticket_assigned'
     | 'update_due'
     | 'dev_task_closed'
     | 'csat_low'
@@ -64,7 +68,7 @@ export type TicketNotice = {
   /** Упоминание: кого упомянули и кто написал заметку. */
   mentioned?: string[];
   authorName?: string;
-  /** Нарушение срока: какой срок и руководители линии обращения. */
+  /** Нарушение срока: какой срок и получатели (руководители линии обращения и исполнитель). Близкий срок: какой срок. */
   breach?: 'first_response' | 'resolution';
   leads?: string[];
   /** Закрытая задача разработки: её номер в таск-менеджере. Получатели в leads: исполнитель или руководители линии. */
@@ -436,7 +440,7 @@ export async function notifyTicketTx(tx: Tx, e: TicketNotice): Promise<void> {
         'staff_mention',
       );
     case 'sla_breach':
-      // Нарушение срока (FR-SLA-06): руководителям линии обращения.
+      // Нарушение срока (FR-SLA-06): исполнителю и руководителям линии обращения.
       return tellStaff(
         tx,
         e.ticketId,
@@ -447,6 +451,15 @@ export async function notifyTicketTx(tx: Tx, e: TicketNotice): Promise<void> {
         'staff_breach',
         { breach: e.breach ?? 'first_response' },
       );
+    case 'sla_soon':
+      // Срок близок (FR-SLA-06, решение 0666): исполнителю уведомление в портале, без письма.
+      return ticket.assigneeId ? tellStaff(tx, e.ticketId, ticket, [ticket.assigneeId], 'sla_soon', null, null, { breach: e.breach ?? 'first_response' }) : undefined;
+    case 'pickup_overdue':
+      // Переданное обращение не взяли в срок (FR-LINE-06): руководителям линии, письмо по той же настройке, что нарушение.
+      return tellStaff(tx, e.ticketId, ticket, e.leads ?? [], 'pickup_overdue', { template: 'staff_breach', ...staffRef, kind: 'pickup' }, 'staff_breach');
+    case 'ticket_assigned':
+      // Обращение назначили сотруднику (HDT2, часть Ж, вопрос 5): ему уведомление в портале, без письма. Себе не сообщаем.
+      return tellStaff(tx, e.ticketId, ticket, (e.leads ?? []).filter((id) => id !== e.actorUserId), 'ticket_assigned', null, null);
     case 'snooze_returned':
       // Отложенное вернулось (решение 13 вехи M3): исполнителю уведомление в портале.
       return ticket.assigneeId ? tellStaff(tx, e.ticketId, ticket, [ticket.assigneeId], 'snooze_returned', null, null) : undefined;
@@ -501,7 +514,8 @@ export async function oncallP1Tx(tx: Tx, ticketId: string): Promise<boolean> {
       .limit(1)
   )[0];
   // Решённое, закрытое и дубль дежурных не будят, даже если первого ответа не было (закрыто как спам; HDT2, Б26).
-  if (!t || t.priority !== 'p1' || t.firstRespondedOn || t.oncallNotifiedOn || t.mergedIntoId || t.status === 'resolved' || t.status === 'closed') return false;
+  // "Неопознанные": чьё обращение, ещё не известно, дежурных будит привязка к организации (HDT2, Б14, часть 2).
+  if (!t || t.orgId === SERVICE_ORG_ID || t.priority !== 'p1' || t.firstRespondedOn || t.oncallNotifiedOn || t.mergedIntoId || t.status === 'resolved' || t.status === 'closed') return false;
   await tx.update(tickets).set({ oncallNotifiedOn: sql`now()` }).where(eq(tickets.ticketId, ticketId));
   // Без темы обращения: это текст клиента, письмо и сообщение дежурным его не показывают, хранить незачем (решение 0041;
   // разбор модуля hdt, план MR1, пункт Ж).

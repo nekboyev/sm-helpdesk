@@ -122,6 +122,7 @@ export async function ruleAssignTx(tx: Tx, ticket: LockedTicket, assignee: { id:
   await tx.update(tickets).set({ assigneeId: assignee.id }).where(eq(tickets.ticketId, ticket.ticketId));
   await record(tx, ticket, { kind: 'assignee', payload: { from, to: assignee.id, toName: assignee.name }, audit: 'ticket.assigned' });
   ticket.assigneeId = assignee.id;
+  await notifyTicketTx(tx, { ticketId: ticket.ticketId, kind: 'ticket_assigned', actorUserId: null, leads: [assignee.id] });
   return done(from, assignee.name);
 }
 
@@ -264,10 +265,16 @@ export async function ruleOncallP1Tx(tx: Tx, ticket: LockedTicket): Promise<Rule
   return (await oncallP1Tx(tx, ticket.ticketId)) ? done(null, 'oncall') : unchanged();
 }
 
+/** Руководители линии очереди, а если их нет, администраторы портала (аудит 06.12.2026, С5; решение 0282). */
+export function lineLeadsOrAdmins(staff: readonly StaffMember[], queue: Queue): string[] {
+  const leads = lineLeadIds(staff, queue === 'l1' || queue === 'sales' ? queue : 'l2');
+  return leads.length > 0 ? leads : staff.filter((member) => member.role === 'admin').map((member) => member.userId);
+}
+
 /**
- * Нарушение срока (FR-SLA-06): руководителям линии обращения уведомление в портале и письмо по их настройке.
- * Линия берётся по очереди обращения, как раньше в задаче раз в минуту. Руководителей нет: администраторы; нет и их: отказ
- * no_recipients.
+ * Нарушение срока (FR-SLA-06): исполнителю и руководителям линии обращения уведомление в портале и письмо по их
+ * настройке (исполнителю: решение 0666). Линия берётся по очереди обращения, как раньше в задаче раз в минуту.
+ * Руководителей нет: администраторы; получателей нет вовсе: отказ no_recipients.
  */
 export async function ruleNotifyBreachTx(
   tx: Tx,
@@ -279,8 +286,8 @@ export async function ruleNotifyBreachTx(
   // отдельной транзакцией под блокировкой обращения (HDT2, К13). У линии нет руководителя: уведомление получают
   // администраторы портала (аудит 06.12.2026, С5; решение 0282).
   const staff = await roster();
-  let leads = lineLeadIds(staff, ticket.queue === 'l1' || ticket.queue === 'sales' ? ticket.queue : 'l2');
-  if (leads.length === 0) leads = staff.filter((member) => member.role === 'admin').map((member) => member.userId);
+  const leads = lineLeadsOrAdmins(staff, ticket.queue);
+  if (ticket.assigneeId && staff.some((member) => member.userId === ticket.assigneeId)) leads.push(ticket.assigneeId);
   if (leads.length === 0) return refused('no_recipients');
   await notifyTicketTx(tx, { ticketId: ticket.ticketId, kind: 'sla_breach', actorUserId: null, breach: deadline, leads });
   return done();
@@ -517,6 +524,8 @@ export async function ticketsWithEventTx(tx: Tx, ticketIds: readonly string[], k
       and(
         inArray(ticketEvents.ticketId, ids),
         eq(ticketEvents.kind, CHANGE_KINDS[kind]),
+        // Просрочка "взять в работу" пишет ту же запись истории, но срок перед клиентом ею не нарушен (решение 0666).
+        kind === 'sla_breached' ? sql`${ticketEvents.payload}->>'kind' is distinct from 'pickup'` : undefined,
         sql`not (${ticketEvents.payload} ? 'byRule')`,
         // Подтверждение приоритета пишет событие истории без смены значения, а событие правил не пишет (проверка волны 5, I1).
         sql`(not (${ticketEvents.payload} ? 'from') or (${ticketEvents.payload} ->> 'from') is distinct from (${ticketEvents.payload} ->> 'to'))`,

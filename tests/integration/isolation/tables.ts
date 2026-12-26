@@ -82,6 +82,8 @@ export const DOMAIN_OBJECTS: Record<string, DomainObject> = {
   hdk_release_subscriptions: { client: 'own-user', app: ['insert', 'delete'] },
   hdk_releases: { client: 'release-audience', public: 'release-audience', app: IU },
   hdk_release_draft_jobs: { client: 'none', app: IU },
+  // План HDK3, Г2 (миграция 0621): у текста релиза есть ещё UPDATE на отдельные столбцы, только product и admin; точный
+  // набор и отказы остальным закрепляет release-text.test.ts.
   hdk_release_translations: { client: 'release-audience', public: 'release-audience', app: ['insert', 'delete'] },
   hdk_release_items: { client: 'release-audience', public: 'release-audience', app: ['insert', 'delete'] },
   hdk_release_item_translations: { client: 'release-audience', public: 'release-audience', app: ['insert', 'delete'] },
@@ -285,7 +287,8 @@ hda_code_analysis_requests: { client: 'none', app: IUD },
   // Прежние адреса справки (веха K3, поток А, миграция 0182; решение 0230): строку читает и добавляет только система,
   // прежний адрес раздела пишет триггер от владельца. Клиенту, посетителю, сотруднику и агенту закрыто: цель строки
   // называет статью, которой читатель может не видеть (K-I14). Изменить можно только счётчик hits (право на колонку).
-  hdk_redirects: { client: 'none', app: ['insert'] },
+  // План HDK3, Ж2 (миграция 0623): администратор портала читает, добавляет и удаляет; остальных проверяет redirects-admin.test.ts.
+  hdk_redirects: { client: 'none', app: ['insert', 'delete'] },
   // Журнал поиска по справке (веха K4, задача 4, миграция 0205; KB-49): запрос после маски данных без пользователя,
   // организации, адреса и сессии. Пишет, отмечает и удаляет (13 месяцев) только система; читает сотрудник с уровнем 2
   // хотя бы в одном пространстве (проверяет kb-search-log.test.ts). Клиенту, посетителю и AI-сотруднику закрыто.
@@ -348,6 +351,9 @@ hda_code_analysis_requests: { client: 'none', app: IUD },
   hdk_inventory_reviews: { client: 'none', app: ['insert', 'delete'] },
   hdk_review_scopes: { client: 'none', app: ['insert', 'delete'] },
   hdk_api_catalogs: { client: 'none', app: ['insert', 'delete'] },
+  // Спецификации базы "Документация API" (план HDK3, часть В): читателю только hdk_published.
+  hdk_api_specs: { client: 'none', app: IU },
+  hdk_api_methods: { client: 'none', app: IU },
   hdk_api_profiles: { client: 'none', app: ['insert', 'delete'] },
   hdk_release_api_pairs: { client: 'none', app: ['insert', 'delete'] },
   hdk_api_links: { client: 'none', app: ['insert', 'delete'] },

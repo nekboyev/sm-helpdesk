@@ -7,7 +7,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { formatDate } from '@/i18n/format';
 import type { Locale } from '@/i18n/locales';
 import { Link } from '@/i18n/navigation';
-import { getStaffSecondFactor, HUMAN_STAFF_ROLES, listStaff, listStaffInvitations, requireStaffActor, ROLE_MATRIX, type RoleAccess, type StaffRow } from '@/modules/hdu/api';
+import { HUMAN_STAFF_ROLES, listStaff, listStaffInvitations, requireStaffActor, ROLE_MATRIX, type RoleAccess, type StaffRow, staffSecondFactorPolicy } from '@/modules/hdu/api';
 import { CollapsibleSection } from '@/ui/components/CollapsibleSection';
 import { Alert } from '@/ui/components/alert';
 import { FocusNotice } from '@/ui/components/FocusNotice';
@@ -19,10 +19,15 @@ import { SettingsLayout } from '@/ui/components/SettingsLayout';
 import { Td } from '@/ui/components/DataTable';
 import { StatusLabel } from '@/ui/components/StatusLabel';
 import { settingsNav } from '../sections';
-import { changeStaffRoleAction, resetStaffAction, revokeInvitationAction, setMaxLiveChatsAction, setStaffAwayAction, setStaffSecondFactorAction, setStaffStateAction } from './actions';
+import { changeStaffRoleAction, resetStaffAction, revokeInvitationAction, revokeStaffSessionsAction, setMaxLiveChatsAction, setStaffAwayAction, setStaffSecondFactorAction, setStaffStateAction } from './actions';
+import { getDates } from '@/i18n/dates';
 import { listStaffAway, staffAwayBounds } from '@/modules/hdu/api/staff-away';
+import { listStaffSessions } from '@/modules/hdu/api/staff-sessions';
+import { SessionsList } from '@/ui/components/SessionsList';
+import { sessionItems } from '../../../../sessions-view';
 import { StaffAwayForm } from '@/ui/components/StaffAwayForm';
 import { listAvailability, MAX_LIVE_CHATS_DEFAULT, MAX_LIVE_CHATS_LIMIT } from '@/modules/hdt/api/availability';
+import { countStaffTickets } from '@/modules/hdt/api/staff-release';
 import { InviteStaffForm } from './InviteStaffForm';
 import { STAFF_PAGE_ERRORS } from './errors';
 import { firstParam } from '@/lib/search-params';
@@ -30,7 +35,7 @@ import { Input } from '@/ui/components/input';
 import { SubmitButton } from '@/ui/components/SubmitButton';
 
 const head = 'px-3 py-2 text-start text-sm font-semibold text-secondary-foreground';
-const DONE = new Set(['invited', 'roleChanged', 'blocked', 'unblocked', 'reset', 'maxChats', 'invitationRevoked', 'invitationResent', 'secondFactorOn', 'secondFactorOff', 'awaySaved', 'awayCleared']);
+const DONE = new Set(['invited', 'roleChanged', 'blocked', 'unblocked', 'reset', 'maxChats', 'invitationRevoked', 'invitationResent', 'secondFactorOn', 'secondFactorOff', 'awaySaved', 'awayCleared', 'sessionEnded', 'sessionsEnded']);
 /** Значение ячейки таблицы прав: текстом и цветом (решение 0318). */
 const ACCESS_TONE: Record<RoleAccess, 'green' | 'blue' | 'orange' | 'gray'> = { yes: 'green', read: 'blue', partial: 'orange', no: 'gray' };
 // Почта не подключена: свой итог, а не "письмо отправляется" плюс "письмо не ушло" (план HDU1, часть В).
@@ -51,8 +56,8 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
   const ts = await getTranslations('agent.settings.staff');
   const nav = await settingsNav('staff');
   const reset = (await getTranslations('common.list'))('resetFilters');
-  const [rows, invitations, secondFactorRequired, away] = await Promise.all([
-    listStaff(staff), listStaffInvitations(staff), getStaffSecondFactor(), listStaffAway(staff),
+  const [rows, invitations, { required: secondFactorRequired, enforced: secondFactorEnforced }, away] = await Promise.all([
+    listStaff(staff), listStaffInvitations(staff), staffSecondFactorPolicy(), listStaffAway(staff),
   ]);
   /** День отметки "Не назначать до" текстом (HDW1, Ж): дата без времени, поэтому пояс UTC. */
   const awayDay = (day: string) => formatDate(new Date(`${day}T00:00:00Z`), locale, 'UTC');
@@ -66,7 +71,7 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
   const confirm = ['block', 'role', 'reset'].find((value) => firstParam(query.confirm) === value);
   // Подтверждение переключения второго фактора: параметр secondFactor с новым положением, отличным от текущего.
   const wantedSecondFactor = inviting || selected || revoking ? undefined : firstParam(query.secondFactor);
-  const confirmSecondFactor = (wantedSecondFactor === 'on' && !secondFactorRequired) || (wantedSecondFactor === 'off' && secondFactorRequired) ? wantedSecondFactor : null;
+  const confirmSecondFactor = !secondFactorEnforced && ((wantedSecondFactor === 'on' && !secondFactorRequired) || (wantedSecondFactor === 'off' && secondFactorRequired)) ? wantedSecondFactor : null;
   // Новая роль на подтверждении: только из перечня ролей и отличная от текущей.
   const wantedRole = firstParam(query.role);
   const confirmRole = HUMAN_STAFF_ROLES.find((role) => role === wantedRole && role !== selected?.role) ?? null;
@@ -75,8 +80,15 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
   const context = new URLSearchParams(directoryFields(filters)).toString();
   const { counts, people, invites } = directory(rows, invitations, away, filters, roles, ts('lead'));
   const listHref = staffHref(filters);
+  // Сколько открытых обращений останется без исполнителя после блокировки или смены роли (HDT2, Б22).
+  const losing =
+    selected && (confirm === 'block' || (confirm === 'role' && confirmRole))
+      ? await countStaffTickets(staff, { userId: selected.userId, ...(confirm === 'role' ? { role: confirmRole } : {}) })
+      : 0;
   const editing = selected && (!confirm || (confirm === 'role' && !confirmRole));
   const availability = editing && selected && selected.role !== 'product' ? await listAvailability(staff) : [];
+  const sessions = editing && selected ? await listStaffSessions(staff, selected.userId) : null;
+  const sessionView = sessions && sessions.items.length > 0 ? await sessionItems(sessions, await getDates()) : null;
   const roleLabels = {
     role: ts('role'), isLead: ts('isLead'), preview: ts('directory.preview'),
     admin: ts('confirmRoleAdmin'), leadHint: ts('directory.leadHint'),
@@ -119,7 +131,7 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
 
   // Общая политика всегда отделена от личной настройки, подтверждение открывается над реестром.
   const policy = (
-    <Card id="staff-policy" className="scroll-mt-header" data-second-factor-policy={secondFactorRequired ? 'on' : 'off'}>
+    <Card id="staff-policy" className="scroll-mt-header" data-second-factor-policy={secondFactorEnforced ? 'enforced' : secondFactorRequired ? 'on' : 'off'}>
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <ShieldCheck aria-hidden className="size-5 text-link" /><h2 className="text-base font-semibold">{ts('secondFactorPolicy.title')}</h2>
@@ -127,8 +139,10 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
         </div>
         <p className="text-sm font-medium">{ts('directory.factorHint')}</p>
         <p className="text-sm text-secondary-foreground">{ts(secondFactorRequired ? 'secondFactorPolicy.textOn' : 'secondFactorPolicy.textOff')}</p>
+        {secondFactorEnforced && <p className="text-sm text-secondary-foreground">{ts('secondFactorPolicy.enforced')}</p>}
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      {/* На рабочем адресе второй фактор обязателен, переключателя нет (решение 0656). */}
+      {!secondFactorEnforced && <CardContent className="flex flex-col gap-3">
         {confirmSecondFactor ? (
           <>
             <h3 className="text-sm font-semibold">{ts(confirmSecondFactor === 'on' ? 'secondFactorPolicy.confirmEnableTitle' : 'secondFactorPolicy.confirmDisableTitle')}</h3>
@@ -152,7 +166,7 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
             </SubmitButton>
           </form>
         )}
-      </CardContent>
+      </CardContent>}
     </Card>
   );
 
@@ -247,6 +261,7 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
               </h2>
               <p className="wrap-anywhere font-medium">{selected.email}</p>
               <p className="text-sm text-secondary-foreground">{ts(confirm === 'block' ? 'confirmBlockText' : 'confirmResetText')}</p>
+              {confirm === 'block' && losing > 0 && <p data-losing-tickets={losing} className="text-sm font-medium">{ts('confirmBlockTickets', { count: losing })}</p>}
               <div className="flex flex-wrap gap-2">
                 <form action={(confirm === 'block' ? setStaffStateAction : resetStaffAction).bind(null, context)}>
                   <input type="hidden" name="userId" value={selected.userId} />
@@ -267,6 +282,7 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
               <h2 className="text-base font-semibold wrap-anywhere">{ts('confirmRoleTitle', { name: selected.name, from: roles[selected.role] ?? selected.role, to: roles[confirmRole] })}</h2>
               <p className="font-medium wrap-anywhere">{selected.email}</p>
               <p className="text-sm text-secondary-foreground">{ts('confirmRoleText')}</p>
+              {losing > 0 && <p data-losing-tickets={losing} className="text-sm font-medium">{ts('confirmRoleTickets', { count: losing })}</p>}
               <div className="rounded-control bg-card-soft p-3 text-sm">
                 <h3 className="font-semibold">{ts('directory.changed')}</h3>
                 <p className="my-1">{ts(nextLead ? 'directory.leadOn' : 'directory.leadOff')}</p>
@@ -376,6 +392,23 @@ export default async function StaffSettingsPage({ searchParams }: PageProps<'/[l
                   </div>
                 )}
                 </div>
+              </div>
+              {/* Где выполнен вход (план HDC2, 1.4): завершение без блокировки и сброса доступа. */}
+              <div data-staff-sessions="" className="flex flex-col gap-3 border-t border-border pt-4">
+                <h3 className="text-base font-semibold">{ts('sessions.title')}</h3>
+                {sessionView && sessions ? (
+                  <SessionsList
+                    items={sessionView.items}
+                    labels={{
+                      ...sessionView.labels,
+                      revokeOthers: ts('sessions.all'),
+                      confirmOthers: { ...sessionView.labels.confirmOthers, title: ts('sessions.confirmTitle'), text: ts('sessions.confirmText'), confirm: ts('sessions.confirm') },
+                      hiddenNote: sessions.hidden > 0 ? ts('sessions.hidden', { count: sessions.hidden }) : null,
+                    }}
+                    revoke={revokeStaffSessionsAction.bind(null, context, selected.userId)}
+                    revokeOthers={revokeStaffSessionsAction.bind(null, context, selected.userId, undefined)}
+                  />
+                ) : <p className="text-sm text-secondary-foreground">{ts('sessions.none')}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
                 <h3 className="me-auto flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4" aria-hidden />{ts('directory.credentials')}</h3>

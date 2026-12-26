@@ -1,14 +1,16 @@
 import 'server-only';
-import { FRESH_SIGN_IN_SEC, isFresh, type StaffContext } from '@/modules/hdc/api';
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { adminGuards, type StaffContext } from '@/modules/hdc/api';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { cache } from 'react';
 import type { Tx } from '@/db/client';
 import { type Actor, type SystemActor, withActor } from '@/db/with-actor';
 import { findPlaybookTx, listPlaybooksTx, type Playbook, PLAYBOOK_KEEPERS, savePlaybookTx } from './core/playbooks';
-import { createTagTx, deleteTagTx, listTagsTx, type Tag, updateTagTx } from './core/tags';
+import { type KnownTag, tagsSinceTx, createTagTx, deleteTagTx, listTagsTx, type Tag, updateTagTx } from './core/tags';
 import { listAllTemplatesTx, listTemplatesTx, readTemplateTx, type ReplyTemplate, saveTemplateTx, templateWhere } from './core/templates';
-import { loadSlaConfigTx, saveCalendarTx, saveHolidaysTx, saveSlaCategoryTx, saveSlaPoliciesTx, saveSlaPolicyTx, type SlaConfig, type SlaPolicy, type SlaTarget } from './core/sla-config';
+import { inModuleOrder, lockModulesTx, nextOrderTx } from './core/modules';
+import { type ClientCategory, loadSlaConfigTx, saveCalendarTx, saveHolidaysTx, saveSlaCategoryTx, saveSlaPoliciesTx, saveSlaPolicyTx, type SlaConfig, type SlaPolicy, type SlaTarget } from './core/sla-config';
 import { HdrError } from './error';
+import { wrongVariable } from './util';
 import { calendarInput, holidaysInput, playbookInput, slaCategoryInput, slaPoliciesInput, slaPolicyInput, tagCreateInput, tagDeleteInput, tagNameInput, tagUpdateInput, templateIdInput, templateInput, templateQueryInput } from './input';
 import { productModules, replyTemplates, tags } from './schema';
 
@@ -36,14 +38,14 @@ export async function isActiveModule(actor: Actor, moduleId: string): Promise<bo
   return rows.length > 0;
 }
 
-/** Действующие модули с названием на языке страницы (русское, если перевода нет), по коду. */
+/** Действующие модули с названием на языке страницы (русское, если перевода нет), в порядке справочника. */
 export async function listActiveModules(actor: Actor, locale: string): Promise<ModuleOption[]> {
   const rows = await withActor(actor, (tx) =>
     tx
       .select({ moduleId: productModules.moduleId, code: productModules.code, name: productModules.name })
       .from(productModules)
       .where(eq(productModules.state, 'active'))
-      .orderBy(asc(productModules.code)),
+      .orderBy(...inModuleOrder),
   );
   return rows.map((row) => ({ moduleId: row.moduleId, code: row.code, name: row.name[locale] ?? row.name.ru }));
 }
@@ -53,7 +55,7 @@ export type ModuleChoice = ModuleOption & { passive: boolean };
 /**
  * Модули для поля выбора у записи справочника: действующие и те скрытые, на которые запись уже ссылается (passive:
  * true). Иначе поле выбора не находит скрытый модуль, показывает "Все модули", и сохранение молча снимает модуль
- * (план HDR1, Б1). Порядок по коду, название на языке страницы.
+ * (план HDR1, Б1). Порядок справочника, название на языке страницы.
  */
 export async function listModuleOptions(actor: Actor, locale: string, keepIds: readonly (string | null)[]): Promise<ModuleChoice[]> {
   const keep = [...new Set(keepIds.filter((id): id is string => typeof id === 'string'))];
@@ -62,7 +64,7 @@ export async function listModuleOptions(actor: Actor, locale: string, keepIds: r
       .select({ moduleId: productModules.moduleId, code: productModules.code, name: productModules.name, state: productModules.state })
       .from(productModules)
       .where(keep.length > 0 ? or(eq(productModules.state, 'active'), inArray(productModules.moduleId, keep)) : eq(productModules.state, 'active'))
-      .orderBy(asc(productModules.code)),
+      .orderBy(...inModuleOrder),
   );
   return rows.map((row) => ({ moduleId: row.moduleId, code: row.code, name: row.name[locale] ?? row.name.ru, passive: row.state !== 'active' }));
 }
@@ -71,7 +73,7 @@ export type ModuleCatalogRow = { moduleId: string; code: string; parentCode: str
 
 /** Весь справочник модулей, со скрытыми: команда начальных данных сверяет с ним файл (hub seed:pilot). */
 export async function moduleCatalog(actor: Actor): Promise<ModuleCatalogRow[]> {
-  const rows = await withActor(actor, (tx) => tx.select().from(productModules).orderBy(asc(productModules.code)));
+  const rows = await withActor(actor, (tx) => tx.select().from(productModules).orderBy(...inModuleOrder));
   const codeOf = new Map(rows.map((row) => [row.moduleId, row.code]));
   return rows.map((row) => ({
     moduleId: row.moduleId,
@@ -117,10 +119,11 @@ export async function moduleScreensByCodesTx(tx: Tx, codes: readonly string[]): 
  */
 export async function applyModuleProposalTx(tx: Tx, proposal: ModuleProposal): Promise<'created' | 'updated' | 'same'> {
   if (!('ru' in proposal.name) || !proposal.name.ru) throw new HdrError('invalid_input');
+  await lockModulesTx(tx);
   const [found] = await tx.select({ moduleId: productModules.moduleId, screens: productModules.screens }).from(productModules).where(eq(productModules.code, proposal.code)).limit(1);
   const screens = proposal.screens.map((screen) => ({ code: screen.code, name: { ...screen.name, ru: screen.name.ru ?? screen.code } }));
   if (!found) {
-    await tx.insert(productModules).values({ code: proposal.code, name: { ...proposal.name, ru: proposal.name.ru }, screens });
+    await tx.insert(productModules).values({ code: proposal.code, name: { ...proposal.name, ru: proposal.name.ru }, screens, orderNo: await nextOrderTx(tx) });
     return 'created';
   }
   if (JSON.stringify(found.screens) === JSON.stringify(screens)) return 'same';
@@ -146,15 +149,8 @@ export function loadSlaConfig(actor: Actor): Promise<SlaConfig> {
  */
 export const loadSlaConfigForRequest = cache(loadSlaConfig);
 
-function requireAdmin(ctx: StaffContext): void {
-  if (ctx.actor.staffRole !== 'admin') throw new HdrError('forbidden');
-}
-
-/** Изменение настройки: администратор со входом не старше 15 минут (ТЗ 14.3, решение 0014; аудит 23.11.2026, S10). */
-function requireFreshAdmin(ctx: StaffContext): void {
-  requireAdmin(ctx);
-  if (!isFresh(ctx, new Date(), FRESH_SIGN_IN_SEC)) throw new HdrError('stale_session');
-}
+/** Проверка администратора общая для всех модулей (решение 0656). */
+const { requireAdmin, requireFreshAdmin } = adminGuards(HdrError);
 
 /** Разбор ввода схемой: ошибка invalid_input называет поля верхнего уровня, не прошедшие схему. */
 function parse<T>(
@@ -199,10 +195,16 @@ export async function saveSlaPolicies(ctx: StaffContext, input: unknown): Promis
  */
 export async function saveSlaCategory(ctx: StaffContext, input: unknown): Promise<void> {
   requireFreshAdmin(ctx);
+  const { category, targets } = parseSlaCategory(input);
+  await saveSlaCategoryTx(ctx.actor, category, targets);
+}
+
+/** Разбор сроков категории без записи: порядок сроков проверяет модуль hdt. */
+export function parseSlaCategory(input: unknown): { category: ClientCategory; targets: Record<'p1' | 'p2' | 'p3' | 'p4', SlaTarget | null> } {
   const data = parse(slaCategoryInput, input);
   const target = (value: (typeof data)['p1']): SlaTarget | null =>
     value === null ? null : { firstResponseMinutes: value.firstResponseMinutes, resolutionMinutes: value.resolutionMinutes ?? null, resolutionDays: value.resolutionDays ?? null };
-  await saveSlaCategoryTx(ctx.actor, data.category, { p1: target(data.p1), p2: target(data.p2), p3: target(data.p3), p4: target(data.p4) });
+  return { category: data.category, targets: { p1: target(data.p1), p2: target(data.p2), p3: target(data.p3), p4: target(data.p4) } };
 }
 
 /** Часовой пояс и график недели. */
@@ -260,22 +262,25 @@ export function listTemplates(ctx: StaffContext, input: unknown): Promise<ReplyT
   return listTemplatesTx(ctx.actor, { q: data.q || undefined, moduleId: data.moduleId ?? null });
 }
 
-/** Справочники поля ответа одним запросом под правами сотрудника. У каждого свой порядок и отбор. */
+/**
+ * Справочники поля ответа одним запросом под правами сотрудника. У каждого свой порядок и отбор. Модули: действующие и
+ * модуль самого обращения, даже скрытый (passive), иначе карточка показала бы "Не указан" (план HDR2, 0.2).
+ */
 export async function replyOptions(ctx: StaffContext, input: unknown, locale: string) {
   if (ctx.actor.type !== 'staff') throw new HdrError('forbidden');
   const filter = parse(templateQueryInput, input);
   const result = await withActor(ctx.actor, tx =>
-    tx.execute<{ modules: ModuleOption[]; templates: ReplyTemplate[]; tags: Tag[] }>(sql`
+    tx.execute<{ modules: ModuleChoice[]; templates: ReplyTemplate[]; tags: KnownTag[] }>(sql`
       select
         (select coalesce(json_agg(json_build_object(
-            'moduleId', module_id, 'code', code, 'name', coalesce(name ->> ${locale}::text, name ->> 'ru')
-          ) order by code), '[]'::json) from ${productModules} where state = 'active') as modules,
+            'moduleId', module_id, 'code', code, 'name', coalesce(name ->> ${locale}::text, name ->> 'ru'), 'passive', state <> 'active'
+          ) order by order_no, code), '[]'::json) from ${productModules} where state = 'active' or module_id = ${filter.moduleId ?? null}::uuid) as modules,
         (select coalesce(json_agg(json_build_object(
             'templateId', template_id, 'shortcut', shortcut, 'title', title, 'body', body,
             'moduleId', module_id, 'isEnabled', is_enabled
           ) order by shortcut), '[]'::json) from ${replyTemplates} where ${templateWhere(filter)}) as templates,
         (select coalesce(json_agg(json_build_object(
-            'tagId', tag_id, 'name', name, 'color', color
+            'tagId', tag_id, 'name', name, 'color', color, 'description', description
           ) order by lower(name), tag_id), '[]'::json) from ${tags}) as tags`),
   );
   return result.rows[0]!;
@@ -298,15 +303,22 @@ export async function saveTemplate(ctx: StaffContext, input: unknown): Promise<v
   // Текст шаблона уходит клиентам от имени поддержки: меняет его только свежий вход (итоговая проверка W0, I5).
   requireFreshAdmin(ctx);
   const data = parse(templateInput, input);
+  // Неизвестная переменная ушла бы клиенту текстом в скобках (план HDR2, 1.4).
+  for (const [lang, text] of Object.entries(data.body)) {
+    const wrong = wrongVariable(text ?? '');
+    if (wrong) throw new HdrError('template_variable', [lang], wrong);
+  }
   await saveTemplateTx(ctx.actor, data);
 }
 
 // --- Теги обращений (FR-AUTO-13; план M8, задача 1) ---
 
-export type { Tag } from './core/tags';
-export { TAG_COLORS, TAG_NAME_MAX, type TagColor } from './pref';
+export type { KnownTag, Tag } from './core/tags';
+export { TAG_COLORS, TAG_DESCRIPTION_MAX, TAG_NAME_MAX, type TagColor } from './pref';
 // Для модуля обращений: тег по названию в транзакции постановки и теги по идентификаторам для подписей строк.
 export { findOrCreateTagTx, tagsByIdTx } from './core/tags';
+// Для слияния тегов (модуль hdw: он знает правила и макросы, которые называют тег).
+export { closeMergedTagTx, lockTagPairTx } from './core/tags';
 
 /** Название тега по общей схеме: модуль обращений проверяет им ввод при постановке тега. */
 export function parseTagName(input: unknown): string {
@@ -314,8 +326,17 @@ export function parseTagName(input: unknown): string {
 }
 
 /** Справочник тегов: читают все сотрудники (подсказки при постановке, фильтр очереди). */
-export function listTags(ctx: StaffContext): Promise<Tag[]> {
+export function listTags(ctx: StaffContext): Promise<KnownTag[]> {
   return listTagsTx(ctx.actor);
+}
+
+/** За сколько суток тег считается новым на экране тегов. */
+export const NEW_TAG_DAYS = 7;
+
+/** Теги, созданные за последние семь суток: администратор видит, что завели на обращениях. */
+export async function newTagIds(ctx: StaffContext, now: Date = new Date()): Promise<Set<string>> {
+  requireAdmin(ctx);
+  return tagsSinceTx(ctx.actor, new Date(now.getTime() - NEW_TAG_DAYS * 86_400_000));
 }
 
 /** Новый тег с цветом (hub seed:pilot): администратор со свежим входом. Тег с тем же названием уже есть: tag_taken. */

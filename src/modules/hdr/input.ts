@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { noProtoKeys } from '@/lib/no-proto';
 import { cleanUserText } from '@/modules/hdc/pref';
 import { TICKET_TYPES } from '@/modules/hdt/pref';
-import { TAG_COLORS, TAG_NAME_MAX } from './pref';
+import { TAG_COLORS, TAG_DESCRIPTION_MAX, TAG_NAME_MAX } from './pref';
 import { DAY_NAME_MAX, SHORTCUT_PATTERN } from './util';
 
 // Модуль hdr: схемы Zod всего ввода модуля. Файл выгрузки модулей Smartup для команды hub modules:import (план M2,
@@ -28,6 +28,26 @@ export const moduleRecord = z.strictObject({
 export const modulesFile = z.array(moduleRecord, { error: 'ожидается массив модулей' }).min(1, { error: 'нет ни одного модуля' }).max(5000);
 
 export type ModuleRecord = z.infer<typeof moduleRecord>;
+
+/** Название из формы: пустой перевод значит "перевода нет". */
+const formName = z
+  .strictObject({ ru: text, uz: z.string().trim().max(200).optional(), en: z.string().trim().max(200).optional() })
+  .transform(({ ru, uz, en }) => ({ ru, ...(uz ? { uz } : {}), ...(en ? { en } : {}) }));
+
+/** Модуль с экрана настроек (план HDR2, 0.1). Код задаётся один раз: по нему модуль знают Smartup, вебхуки и статьи. */
+export const moduleCreateInput = z.strictObject({ code, name: formName, parentId: z.uuid().nullable() });
+export const moduleUpdateInput = z.strictObject({ moduleId: z.uuid(), name: formName, parentId: z.uuid().nullable() });
+export const moduleIdInput = z.strictObject({ moduleId: z.uuid() });
+export const moduleStateInput = z.strictObject({ moduleId: z.uuid(), state: z.enum(['active', 'passive']) });
+export const moduleMoveInput = z.strictObject({ moduleId: z.uuid(), direction: z.enum(['up', 'down']) });
+
+/** Файл с экрана: меньше предела тела серверного действия Next.js (1 МБ). Больший файл загружает hub modules:import. */
+export const MODULES_FILE_MAX_BYTES = 900 * 1024;
+export const modulesImportInput = z.strictObject({
+  text: z.string().refine((value) => Buffer.byteLength(value) <= MODULES_FILE_MAX_BYTES),
+  mode: z.enum(['merge', 'replace']),
+  digest: z.string().max(100).optional(),
+});
 
 // --- Сроки и рабочий календарь (план M3, задача 2) ---
 
@@ -137,8 +157,16 @@ export const tagNameInput = z
   .transform((value) => value.replace(/\s+/gu, ' ').trim())
   .pipe(z.string().min(1).max(TAG_NAME_MAX));
 
-export const tagUpdateInput = z.object({ tagId: z.uuid(), name: tagNameInput, color: z.enum(TAG_COLORS) });
-export const tagCreateInput = z.object({ name: tagNameInput, color: z.enum(TAG_COLORS) });
+/** Описание одной строкой; пустое: описания нет; поля нет: прежнее описание остаётся. */
+const tagDescription = z
+  .string()
+  .overwrite(cleanUserText)
+  .transform((value) => value.replace(/\s+/gu, ' ').trim())
+  .pipe(z.string().max(TAG_DESCRIPTION_MAX))
+  .transform((value) => value || null)
+  .optional();
+export const tagUpdateInput = z.object({ tagId: z.uuid(), name: tagNameInput, color: z.enum(TAG_COLORS), description: tagDescription });
+export const tagCreateInput = z.object({ name: tagNameInput, color: z.enum(TAG_COLORS), description: tagDescription });
 export const tagDeleteInput = z.object({ tagId: z.uuid() });
 
 /** Срок категории клиента для приоритета (план SQ1, решение 0424): без режима отсчёта, он берётся из общего срока. */

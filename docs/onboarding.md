@@ -5,7 +5,6 @@
 ## 1. Среда
 
 - Node.js версии из `.node-version`, pnpm версии из `package.json`, Docker с Compose, git.
-- Проверке типов нужно около 4,5 ГБ памяти. Если `pnpm check` падает с "JavaScript heap out of memory", дайте Node больше: `export NODE_OPTIONS=--max-old-space-size=6144`, а WSL 2 не меньше 10 ГБ в `.wslconfig`. В сборке образа (`Dockerfile`) этот предел уже задан.
 - Рекомендуется Linux или WSL 2. На Windows без WSL всё работает, но тесты серверных сценариев (`deploy`, `backup`, `wal`) и мягкой остановки фонового процесса пропускаются: им нужны средства Linux.
 - Ключи внешних сервисов для разработки не нужны: портал работает на заглушках (`docs/architecture.md`, раздел 5).
 

@@ -2,8 +2,7 @@ import 'server-only';
 import * as z from 'zod';
 import { withActor } from '@/db/with-actor';
 import {
-  FRESH_SIGN_IN_SEC,
-  isFresh,
+  adminGuards,
   lockSettingTx,
   readSetting,
   writeSettingTx,
@@ -31,14 +30,15 @@ import {
   PILOT_ORGS_MAX,
   PILOT_ORGS_SETTING,
   PILOT_TARGETS,
-  RESOLUTION_TARGET_MIN,
-  RESOLUTION_TARGET_SETTING,
-  resolutionTargetOf,
   type PilotMetricKey,
   REPORT_REVIEW_ROLES,
 } from '../../pref';
 import { percent, type Period } from '../../metrics-util';
+import { slaTargets } from '../sla-settings';
 import { resolvePeriod } from './shared';
+
+/** Проверка администратора общая для всех модулей (решение 0656). */
+const { requireFreshAdmin } = adminGuards(HdtError);
 
 // Показатели поддержки, модуль hdt, слой api (план M8, задача 9; разбиение по темам: план HDT1, К9). Внешний
 // вход прежний: api/metrics.ts. Права проверяются здесь, кеша нет: каждый показ считает заново.
@@ -87,10 +87,7 @@ export async function setPilotOrg(
   input: unknown,
   now: Date = new Date(),
 ): Promise<void> {
-  if (ctx?.actor?.type !== 'staff' || ctx.actor.staffRole !== 'admin')
-    throw new HdtError('forbidden');
-  if (!isFresh(ctx, now, FRESH_SIGN_IN_SEC))
-    throw new HdtError('stale_session');
+  requireFreshAdmin(ctx, now);
   const data = parseInput(pilotOrgInput, input);
   // В пилот входит только организация клиента: служебная "Неопознанные" (kind = 'service') нет (проверка M9, M4).
   const org = await getOrganization(ctx, data.orgId);
@@ -186,6 +183,7 @@ export async function pilotSummary(
   const costTarget =
     Math.round(((PILOT_TARGETS.ai_cost.target ?? 0) * period.days * 100) / 30) /
     100;
+  const targets = await slaTargets();
   const values: Record<
     PilotMetricKey,
     { value: number | null; base: number | null; target?: number }
@@ -197,11 +195,12 @@ export async function pilotSummary(
     first_response: {
       value: percent(c.firstResponseOk, c.firstResponseTotal),
       base: c.firstResponseTotal,
+      target: targets.firstResponse,
     },
     resolution: {
       value: percent(c.resolutionOk, c.resolutionTotal),
       base: c.resolutionTotal,
-      target: await resolutionTarget(),
+      target: targets.resolution,
     },
     ai_resolved: {
       value: percent(c.aiResolved, c.aiHandled),
@@ -338,19 +337,4 @@ async function knowledgeShare(
     ).flat(),
   ];
   return countKnowledgeShare(tickets, facts);
-}
-
-/** Цель "решение в срок" из настройки (план ST1, Б4): читает система, таблицу настроек видят система и администратор. */
-export async function resolutionTarget(): Promise<number> {
-  return resolutionTargetOf(await readSetting(RESOLUTION_TARGET_SETTING));
-}
-
-const resolutionTargetInput = z.strictObject({ target: z.number().int().min(RESOLUTION_TARGET_MIN).max(100) });
-
-/** Цель "решение в срок" (план ST1, Б4): администратор со свежим входом, журнал settings.changed той же транзакцией. */
-export async function saveResolutionTarget(ctx: StaffContext, input: unknown, now: Date = new Date()): Promise<void> {
-  if (ctx?.actor?.type !== 'staff' || ctx.actor.staffRole !== 'admin') throw new HdtError('forbidden');
-  if (!isFresh(ctx, now, FRESH_SIGN_IN_SEC)) throw new HdtError('stale_session');
-  const data = parseInput(resolutionTargetInput, input);
-  await withActor(ctx.actor, (tx) => writeSettingTx(tx, RESOLUTION_TARGET_SETTING, data.target));
 }

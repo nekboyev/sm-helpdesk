@@ -15,11 +15,14 @@ import {
   setStaffState,
   type StaffContext,
 } from '@/modules/hdu/api';
+import { logEvent } from '@/lib/log';
 import { directoryFields, directoryParams } from './directory';
 import { STAFF_PAGE_ERRORS } from './errors';
 import { isHdtError } from '@/modules/hdt/api';
 import { setMaxLiveChats } from '@/modules/hdt/api/availability';
+import { releaseStaffTickets } from '@/modules/hdt/api/staff-release';
 import { setStaffAway } from '@/modules/hdu/api/staff-away';
+import { revokeStaffSessions } from '@/modules/hdu/api/staff-sessions';
 
 // Действия раздела "Сотрудники" (FR-ADM-03). Права, свежесть входа и запреты (себя, последнего
 // администратора) проверяет модуль. Итог показывается кодом в адресе страницы.
@@ -31,7 +34,7 @@ function returnFilters(context = '') {
   return params.size ? '&' + params.toString() : '';
 }
 
-async function run(action: (staff: StaffContext, locale: string) => Promise<string>, opts: { notFound?: string; context?: string; invite?: boolean } = {}): Promise<never> {
+async function run(action: (staff: StaffContext, locale: string) => Promise<string>, opts: { notFound?: string; context?: string; invite?: boolean; keep?: string } = {}): Promise<never> {
   const staff = await requireStaffActor({ roles: ['admin'] });
   const locale = await getLocale();
   const page = `/${locale}/agent/settings/staff`;
@@ -41,9 +44,9 @@ async function run(action: (staff: StaffContext, locale: string) => Promise<stri
   } catch (error) {
     if (!isHduError(error)) throw error;
     const code = error.code === 'not_found' && opts.notFound ? opts.notFound : error.code;
-    redirect(`${page}?error=${STAFF_PAGE_ERRORS.has(code) ? code : 'invalid_input'}${returnFilters(opts.context)}${opts.invite ? '&invite=1' : ''}`);
+    redirect(`${page}?error=${STAFF_PAGE_ERRORS.has(code) ? code : 'invalid_input'}${returnFilters(opts.context)}${opts.invite ? '&invite=1' : ''}${opts.keep ?? ''}`);
   }
-  redirect(`${page}?done=${done}${returnFilters(opts.context)}`);
+  redirect(`${page}?done=${done}${returnFilters(opts.context)}${opts.keep ?? ''}`);
 }
 
 /** Приглашение письмом: ссылка администратору не показывается. */
@@ -68,6 +71,8 @@ export async function changeStaffRoleAction(context: string, formData: FormData)
   }
   await run(async (staff) => {
     await changeStaffRole(staff, { userId: formData.get('userId'), role: formData.get('role'), isLead: formData.get('isLead') === 'on' });
+    // Обращения линии, которую новая роль не ведёт, остаются без исполнителя в своей очереди (HDT2, Б22).
+    await releaseStaffTickets(staff, { userId: formData.get('userId') });
     return 'roleChanged';
   }, { context });
 }
@@ -77,6 +82,12 @@ export async function setStaffStateAction(context: string, formData: FormData): 
   await run(async (staff) => {
     const state = formData.get('state');
     await setStaffState(staff, { userId: formData.get('userId'), state });
+    // Открытые обращения заблокированного ждут линию в её очереди (HDT2, Б22). Сбой блокировку не отменяет: оставшиеся
+    // снимет минутная задача.
+    if (state === 'passive')
+      await releaseStaffTickets(staff, { userId: formData.get('userId') }).catch((error: unknown) =>
+        logEvent('warn', 'staff.tickets_not_released', { error: error instanceof Error ? error.message : 'ошибка' }),
+      );
     return state === 'passive' ? 'blocked' : 'unblocked';
   }, { context });
 }
@@ -129,6 +140,15 @@ export async function setStaffSecondFactorAction(context: string, formData: Form
     await setStaffSecondFactor(staff, { required });
     return required ? 'secondFactorOn' : 'secondFactorOff';
   }, { context });
+}
+
+/** Завершает одну сессию сотрудника или, без sessionId, все (план HDC2, 1.4). Карточка остаётся открытой. */
+export async function revokeStaffSessionsAction(context: string, userId: string, formData?: FormData): Promise<void> {
+  const sessionId = formData?.get('sessionId');
+  await run(async (staff) => {
+    await revokeStaffSessions(staff, { userId, ...(typeof sessionId === 'string' ? { sessionId } : {}) });
+    return sessionId ? 'sessionEnded' : 'sessionsEnded';
+  }, { context, keep: `&user=${encodeURIComponent(userId)}` });
 }
 
 /** "Не назначать до" сотруднику (HDW1, Ж; решение 0580): ставит и снимает администратор. Журнал пишет модуль. */

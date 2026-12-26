@@ -8,8 +8,8 @@ Smartup Hub iş joyi portal manzilida, `/agent` bõlimida oçiladi. Huquqlar rol
 
 1. Administrator taklifni xat bilan yuboradi. Havolani oçing (u 24 soat amal qiladi), «Parol õrnating» sahifasida «Parol» va «Parolni takrorlang» ni tõldiring va «Parolni saqlaş» ni bosing. Parol kamida 12 belgi, kõp uçraydigan parollarni portal qabul qilmaydi.
 2. «Xodimlar uçun kiriş» sahifasida kiring: «Email», «Parol», «Kiriş».
-3. Agar administrator ikkinçi omilni yoqqan bõlsa («Sozlamalar», «Xodimlar»), birinçi kirişda portal «Ikkinçi omilni ulang» ni kõrsatadi: QR-kodni kodlar ilovasi (Google Authenticator, Aegis yoki boşqa) bilan skanerlang, «Ilovadagi kod» ni kiriting va «Tasdiqlaş» ni bosing.
-4. Ikkinçi omil yoqilgan bõlsa, har bir kiriş parol va ilovadagi kod bilan bõladi, õçirilgan bõlsa faqat parol bilan. Seans 7 kun yaşaydi va 24 soat harakatsizlikdan keyin oldinroq tugaydi. Beş marta notõğri koddan keyin tekşiruv 15 daqiqaga yopiladi.
+3. Birinçi kirişda portal «Ikkinçi omilni ulang» ni kõrsatadi: QR-kodni kodlar ilovasi (Google Authenticator, Aegis yoki boşqa) bilan skanerlang, «Ilovadagi kod» ni kiriting va «Tasdiqlaş» ni bosing.
+4. Har bir kiriş parol va ilovadagi kod bilan bõladi. Seans 7 kun yaşaydi va 24 soat harakatsizlikdan keyin oldinroq tugaydi. Beş marta notõğri koddan keyin tekşiruv 15 daqiqaga yopiladi.
 
 Parolni almaştiriş: foydalanuvçi menyusi, «Mening profilim», «Parol» bloki, «Parolni õzgartiriş» tugmasi. Almaştirişdan keyin barça seanslar tugaydi, qaytadan kiring. Kodlar bor telefon yõqolsa: administrator kirişni tiklaydi, siz yangi havola olasiz.
 
@@ -93,14 +93,14 @@ Ssenariylarni «Muloqot va qõnğiroqlar» bõlimidan yoki eslatmalardan oçing.
 
 Qadamni tanlang. Mijozga aytiladigan ibora, maqsad va xodimga maslahatni uç tilda yozing. Javoblarga mos õtişlarni, qõllaniş şartlarini va tekşiruv qoidalarini belgilang. «Xatoga õtiş» kerakli qadamni oçadi. Saqlaganda yangi talqin yaratiladi.
 
-«Öquv suhbati»da har bir yõlni natijagaça bosing. Har bir õtiş bir marta hisoblanadi. Saqlangan qoralamani bir oynada sinab, tekşiruvga yuboring. Naşrni administrator huquqiga ega boşqa xodim tasdiqlaydi.
+«Õquv suhbati»da har bir yõlni natijagaça bosing. Har bir õtiş bir marta hisoblanadi. Saqlangan qoralamani bir oynada sinab, tekşiruvga yuboring. Naşrni administrator huquqiga ega boşqa xodim tasdiqlaydi.
 
 Qõnğiroqda javobni tanlang, keyingi qadamni tekşiring va saqlang. Yozişmada mijoz şaxsini tasdiqlagaç, iborani qoralamaga qõşing. Xodim maslahati mijozga berilmaydi. Yuborişdan oldin matnni tekşiring.
 
 ## 3. Mijozga javob va içki eslatma
 
 1. «Qayerga yozamiz» blokida «Mijozga javob» yoki «Içki eslatma» ni tanlang. Eslatmani mijoz heç qaçon kõrmaydi.
-2. Tayyor matnni «Şablon» tugmasi yoki qator boşida şablon kodi bilan `/` belgisi qõyadi.
+2. Tayyor matnni «Şablon» tugmasi yoki qator boşida şablon kodi bilan `/` belgisi qõyadi. Mijoz ismi, raqam va mavzu matnga qõyilgan bõladi. «tarjimasi yõq» belgisi rusça matn qõyilişini bildiradi.
 3. Mijoz javobisiz iş tõxtab qolsa, «Mijoz javobini kutamiz» ni belgilang: murojaat kutiş holatiga õtadi, muddat tõxtaydi.
 4. «Yuboriş» ni bosing (eslatma uçun «Eslatmani saqlaş»). Yozayotganingizda mijoz javob bergan yoki holat õzgargan bõlsa, portal õzgarişlarni va «Baribir yuboriş» tugmasini kõrsatadi.
 
@@ -137,6 +137,30 @@ Buyruqlar palitrasida murojaat raqamini yozib, uni darhol oçiş mumkin.
 
 ## 6. Yeçimlar va naşr
 
+**Õqiş.** «Bilimlar» guruhidagi «Bilimlar bazasi» õqiş oynasini oçadi. Çapda daraxt: sizga oçiq makonlar, bõlimlar va maqolalar, içkilari ham. «Maqolalar matnidan qidiriş» maydoni butun matndan qidiradi. Sana yonida maqolani kim kõrişi yozilgan. Daraxt ostidagi «Relizlar»da içki relizlar ham bor. Javobsiz savol mualliflarga ismingizsiz «Bilimlardagi bõşliqlar» rõyxatida kõrinadi.
+
+**Bir bosişda yangi maqola.** Makon yoki bõlimni oçing va «Yangi maqola»ni bosing: qoralama darhol şu joyda oçiladi. Tugmani muallif kõradi. Maqola sahifasi matn va yorliqlardan iborat: «Tekşiruv» (tayyorlik, kelişuv va e'lon qiliş), «Xususiyatlar» (modul, tur, joy, teglar, arxiv), «Tarix», «Boğlanişlar» va «Kõrsatkiçlar».
+
+**Muharrir.** "/" buyruği istalgan abzasda, matndan keyin ham işlaydi. Çapdagi dastak blokni siçqonça bilan kõçiradi. Buferdagi Markdown matni darhol sarlavha, rõyxat va jadvalga aylanadi; Shift bilan qõyilsa, matn õzgarmaydi. Kam işlatiladigan tugmalar "Yana" ostida.
+
+**Yangi baza.** Administrator bilimlar bazasining "Sozlamalar" bõlimini oçib, "Yangi baza" tugmasini bosadi: nom, kim õqiydi, içida nima bor va manzil. Qolganini portal õzi qõyadi, keyin baza kartasida õzgartiriş mumkin.
+
+**Õz domeningiz.** Oçiq baza kartasida subdomenni kiriting, masalan docs.example.com, ekranda kõrsatilgan CNAME yozuvini Cloudflare'da yarating va "Tekşiriş" tugmasini bosing. Holat "Işlayapti" bõlgaç, eski havolalar yangi manzilga olib boradi. Kiriş va kabinet portalda qoladi.
+
+**API hujjatlari.** Şu turdagi bazada "API hujjatlari" sahifasini oçib, OpenAPI faylini yuklang. Ekran õquvçilar uçun nima õzgarişini kõrsatadi. Versiyani tekşiruvga yuboring: taqrizçi barça metodlar bõyiça bitta qaror qabul qiladi. E'lon qilingandan keyin oldingi metodlar manzillari õzgarmaydi. API serveri domeniga ruxsat berilmagan bõlsa, ekran uni kõrsatadi: administrator domenni bilimlar sozlamalarida qõşadi.
+
+**Maqola muddatlari.** Xususiyatlar bõlimida naşr qiluvçi egasini almaştiradi, maqolani dastur bilan soliştirişni sõraydi va arxivga õtadigan kunni belgilaydi. Õrniga maqola kõrsatilsa, eski manzil unga olib boradi. Sana bõyiça naşrni tekşiruv sahifasidagi tugma bekor qiladi.
+
+**Import.** Boşqaruvçi faylni bilimlar bazasi daraxtidagi bõlimga taşlaydi yoki daraxt ostidagi "Şu yerga import" havolasini bosadi. Qoralamalar şu bõlimda paydo bõladi.
+
+**Teglar.** Boşqaruvçi teglarni bilimlar bazasi sozlamalaridagi "Teglar" bõlimida õzgartiradi va õçiradi.
+
+**Eski manzillar.** Ma'lumotnomaning eski havolasi oçilmasa, portal administratori uni bilimlar bazasi sozlamalaridagi "Eski manzillar" bõlimida qõşadi: eski havolani va u olib borişi kerak bõlgan maqola raqamini kiritadi. Şu yerda manzil bõyiça neça marta õtilgani va sahifa mehmonlarga yopiq bõlsa, belgi kõrinadi.
+
+**Baza arxivi.** Bilimlar bazasi endi kerak bõlmasa, portal administratori bilimlar bazasi sozlamalarida uning kartasini oçib, arxivga oladi. Bazaning maqolalari, sayti va qidiruvi mijozlar, mehmonlar va xodimlar uçun yopiladi, baza boşqaruvçisi uni arxiv belgisi bilan kõradi. Baza qaytarilsa, hammasi avvalgidek oçiladi. Standart bazalar (ma'lumotnoma, mijozlar uçun, içki) arxivga olinmaydi.
+
+**E'lon qilingan relizdagi xato.** Relizni oçing va "Matnni tuzatiş" tugmasini bosing. Sababni yozing, sarlavha, kiriş matni yoki bandni tuzating. Xatlar qayta yuborilmaydi. Versiya, sana va auditoriya õzgarmaydi.
+
 **Relizlar.** Mahsulot egasi va administrator versiya, matn, vazifa yoki SUP raqami bõyiça qidiradi. Holat, auditoriya, modul va õzgariş turini tanlang. Rõyxatga qaytganda filtrlar saqlanadi.
 
 Qoralamada versiya, sana va auditoriyani belgilang. RU, UZ va EN tugmalari barça matnlar tilini almaştiradi. Band õçirilsa, barça tillardagi matni ham õçadi. Içki boğlanişlarda vazifa yoki murojaatni raqam yoki nom bilan toping. Versiyaga mos vazifalar va tanlangan vazifa murojaatlarini kõriş mumkin. Kerakli qator yonidagi plyusni bosing. Boğlanişlar qoralama bilan saqlanadi. Ularni mijoz kõrmaydi. Vazifa va murojaat holati õzgarmaydi. E'lon qilişdan avval matnni tekşiring. E'lon qilingan reliz faqat õqiş uçun.
@@ -145,7 +169,7 @@ Qoralamada versiya, sana va auditoriyani belgilang. RU, UZ va EN tugmalari barç
 
 «Muddati õtgan» yoki «Bugun»dan boşlang. Şoşilinç tuzatişni qayta tekşiriş uçun uç iş kuni beriladi. Dolzarblik sanasi maqola tekşiruvi qaçongaça amal qilişini kõrsatadi. Sarlavhani bosib maqolani õqing. Maqola hali ham dolzarb bõlsa, «Tekşirildi»ni bosing. Muddat uzayadi, vazifa rõyxatdan çiqadi, filtrlar saqlanadi. Har bir turdagi dastlabki 50 ta vazifadan boşqalarini topiş uçun sarlavha, raqam yoki tilni aniqlaştiring.
 
-1. «Bilimlar bazasi» bõlimida («Bilimlar» guruhi) «Maqolalar» yonidagi «Yeçimlar» yorliği: «Mening vazifalarim» (qoralamalaringiz va qayta kõrib çiqiladigan yeçimlar) va «Barça yeçimlar».
+1. Barça maqolalar rõyxati: daraxt ostidagi «Barça maqolalar» yoki şu nomli yorliq. Yeçim maqolaning bir turi: uni «Tur» filtri bilan tanlang. Davr bõyiça kõrsatkiçlar «Hisobotlar» bandida.
 2. Yangi yeçim: «Yangi yeçim», keyin «Yaratiş». Murojaatdan: «Yeçim sifatida e'lon qiliş».
 3. Muharrir matnni õzi saqlaydi («Barça õzgarişlar saqlandi»). Qadamlarni mijoz ularni xodimsiz takrorlay oladigan qilib yozing.
 4. Õngda «E'lon qilişga tayyorlik» bloki: sarlavha, modul, kamida bitta qadam, matn tekşiruvi. Tekşiruv telefon, STIR yoki server manzilini topsa, ularni olib taşlang yoki bu mijoz ma'lumoti emasligini belgilang.
@@ -191,7 +215,7 @@ Uçta oldindan õrnatilgan qoidani (P1 haqida navbatçilarga xabar, buzilgan mud
 
 **Vebhuklar.** «Javob bermayapti» belgili manzil oxirgi yetkazişni qabul qilmagan; administratorlar har bir uzilişda bir marta xabar oladi. Manzil õçirilmaydi: yetkazişlar kutib turadi. Qabul qiluvçi tuzatilgaç, manzil sahifasida «Bir sutkadagi muvaffaqiyatsizlarni takrorlaş» ni bosing.
 
-**Menga tayinlamang.** Ta'tildan oldin «Mening profilim» ni oçing, «Menga tayinlamang» blokida yõqligingizning oxirgi kunini kõrsating va «Saqlaş» ni bosing. Şu kungaça qoidalar sizga murojaat tayinlamaydi, navbat bilan taqsimlaş sizni õtkazib yuboradi. Hamkasblar sizni qõlda tayinlaşi mumkin. Administrator belgini sozlamalarning «Xodimlar» bõlimida kõradi va xodim kartoçkasida qõyişi yoki olib taşlaşi mumkin.
+**Menga tayinlamang.** Ta'tildan oldin «Mening profilim» ni oçing, «Menga tayinlamang» blokida yõqligingizning oxirgi kunini kõrsating va «Saqlaş» ni bosing. Şu kungaça qoidalar sizga murojaat tayinlamaydi, navbat bilan taqsimlaş sizni õtkazib yuboradi. Siz yuritayotgan murojaatlar sizda qoladi: ketişdan oldin ularni õzingiz topşiring. Hamkasblar sizni qõlda tayinlaşi mumkin. Administrator belgini sozlamalarning «Xodimlar» bõlimida kõradi va xodim kartoçkasida qõyişi yoki olib taşlaşi mumkin.
 
 ## 9. Kõrsatkiçlar
 
@@ -209,9 +233,9 @@ Yuqori panelning õng tomonidagi «Sozlamalar» tişli belgisi (tor ekranda «B�
 |---|---|
 | «Xodimlar» | «Xodimni taklif qiliş», rol, liniya rahbari, bloklaş va kirişni tiklaş; kutilayotgan taklifda «Qayta yuboriş» va «Bekor qiliş»; «Har bir rol nima qila oladi» bõlimi |
 | «Smartup serverlari» | Mijozlar kiradigan serverlar va vidjet sozlamalari |
-| «Muddatlar va iş vaqti» | Ustuvorlik bõyiça muddatlar bitta «Muddatlarni saqlaş» tugmasi bilan va saqlaşdan oldin muddatlarni tekşiriş, vaqt mintaqasi va hafta jadvali, bayramlar va alohida kunlar, ikkinçi liniya muddati, eslatma va avtomatik yopiş muddatlari |
-| «Javob şablonlari» | Uç tildagi şablonlar: «Şablon qõşiş» |
-| «Teglar» | Teg nomlari va ranglari |
+| «Muddatlar va iş vaqti» | Tõrtta bõlim. «Muddatlar»: ustuvorlik bõyiça muddatlar bitta «Muddatlarni saqlaş» tugmasi bilan, saqlaşdan oldin tekşiriş, maqsadlar va mijoz toifalari. «Iş vaqti»: vaqt mintaqasi, hafta jadvali, bayramlar va alohida kunlar. «Liniyalar va kanallar»: ikkinçi liniya, sotuv, jonli çat, qayta qõnğiroq va aniqlanmagan murojaatlar. «Eslatma va avtomatik yopiş», ijroçiga yaqin muddat haqida bildirişnoma |
+| «Javob şablonlari» | Uç tildagi şablonlar: «Şablon qõşiş». «Õzgaruvçi qõşiş» mijoz ismi, murojaat raqami, mavzusi, xodim ismi yoki taşkilotni qõyadi |
+| «Teglar» | Teg nomlari va ranglari, qaçon qõyilişi haqida izoh, 7 kunlik yangilar, «Birlaştiriş» |
 | «Bildirişnomalar va poçta» | Qõllab-quvvatlaş manzillari, navbatçilar, navbatçilar boti, spam |
 | «Vebhuklar» | Murojaat hodisalari uçun manzillar |
 | «Yeçimlar» | Yeçimlardagi havolalar uçun domenlar, AI çaqiruvlari limiti, Smartup versiyasi, AI yordamida maqolalar |
@@ -219,9 +243,20 @@ Yuqori panelning õng tomonidagi «Sozlamalar» tişli belgisi (tor ekranda «B�
 
 Bayramlar va alohida kunlar yillar bõyiça rõyxat qilib kiritiladi, bir qator - bir kun. Bayram: sana va nomi, masalan `2027-03-21 Navrõz`. Iş kuniga aylangan dam oliş yoki qisqartirilgan kun: sana, iş soatlari va nomi, masalan `2027-03-07 09:00-17:00 Kõçiriş`. «Muddatlarni tekşiriş» blokida murojaat sanasi va vaqtini tanlang va saqlaşdan oldin maydonlardagi qiymatlar bõyiça uning muddatlarini kõrasiz. Birinçi javob hal qiliş muddatidan keyin bõla olmaydi: portal maydon yonida xato kõrsatadi. Har qanday sozlamalar bõlimi buyruqlar palitrasidan ham oçiladi (Ctrl+K): uning nomini yozing.
 
+Iş jadvali yoki bayramlarni õzgartirgandan keyin «Oçiq murojaatlar muddatlari» bõlimida «Murojaatlarni tekşiriş» tugmasini bosing. Portal neçta murojaat muddati õzgarişini aytadi. «Qayta hisoblaş» ularni yangi jadvalga õtkazadi: va'da qilingan daqiqa va kunlar hamda buziliş belgilari qoladi.
+
 «Kanallar» bõlimining Telegram yorliğida «Tekşiriş» tugmasi Telegramdan bot javob beryaptimi, vebxuk portal manzilidami, neçta xabar yetkazilişini kutyapti, oxirgi xato qaçon bõlgan va guruhlarda maxfiylik rejimi yoqilganmi, sõraydi. Tekşiruv heç narsani õzgartirmaydi.
 
 Pilotning boşlanğiç ma'lumotnomalari (modullar, bayramlar, şablonlar, yõriqnomalar, xodimlar) serverda `hub seed:pilot` buyruği bilan yuklanadi: `docs/runbooks/launch.md` ga qarang.
+
+### Mahsulot modullari
+
+Sozlamalarda «Mahsulot modullari» bõlimini oçing. Rõyxat mijoz modulni tanlaydigan tartibda turadi.
+
+1. «Modul qõşiş» tugmasini bosing, Smartup'dagi kodni va rusça nomni kiriting. Tarjima bõlmasa, mijoz rusça nomni kõradi. Tarjimasi yõq modullar «Tarjimasiz» rõyxatida.
+2. Tartibni «Amaldagi» rõyxatida, qidiruvsiz, strelkalar õzgartiradi.
+3. «Yaşiriş» modulni tanlovdan olib taşlaydi. Oyna modul neçta murojaat, şablon va qoidada turganini kõrsatadi: u yerda modul qoladi. Uni «Yaşirilgan» rõyxatidan qaytariş mumkin.
+4. Kõp modulni õzgartiriş uçun «Faylni yuklab oliş» tugmasini bosing, faylni õzgartiring va «Fayl yuklaş» ni tanlang. «Faylni tekşiriş» õzgarişlarni kõrsatadi, «Yuklaş» bosilmagunça ma'lumotnoma õzgarmaydi. «Ma'lumotnomani almaştiriş» faylda yõq modullarni yaşiradi.
 
 ## 11. AI-yordamçi
 
@@ -233,7 +268,7 @@ Murojaat kartasining õng tomonida AI-yordamçi bloki: topşiriş sababi, javobl
 
 Murojaatni odam olişi bilan yordamçi tõxtaydi: xodim yoki avtomatlaştiriş qoidasining oçiq javobi, xodimga biriktiriş, holatni õzgartiriş, hal qiliş yoki birlaştiriş. Murojaat «xodim javob berdi» sababi bilan odamlarga õtadi. AI javobi notõğri deb faqat bir marta belgilanadi, takroriy urinişda qõyilgan belgi kõrsatiladi. «AI javoblari tahlili» sukut bõyiça kõrib çiqilmagan javoblarni kõrsatadi, qator natijasi darhol saqlanadi. Yozişma xulosasi va xabar tarjimasi õzi paydo bõladi, sahifani yangilaş şart emas. Nomzodni yoki «Koddan bilimlar» yozuvini rad etiş, modul eslatmasini qõllaş va AI'ni õçiriş tasdiqlaşni sõraydi.
 
-**AI javoblari tahlili.** Tahlil natijasi õz qatorida saqlanadi; agar boşqa xodim natijani allaqaçon qõygan bõlsa, sahifani yangilaş sõraladi va uning natijasi ustidan yozilmaydi. **Erkin javoblar (soya).** Administrator AI sozlamalarining «Erkin javoblar» yorlığida rejimni, murojaatlar uluşini (sukut bõyiça 25%) va sutkalik umumiy çaqiruvlar çegarasini (sukut bõyiça 600) tanlaydi. Mijoz soyani kõrmaydi; soya javobiga qõyilgan «Tõğri» yoki «Notõğri» belgisini faqat uni qõygan odam õzgartira oladi.
+**AI javoblari tahlili.** Tahlil natijasi õz qatorida saqlanadi; agar boşqa xodim natijani allaqaçon qõygan bõlsa, sahifani yangilaş sõraladi va uning natijasi ustidan yozilmaydi. **Erkin javoblar (soya).** Administrator AI sozlamalarining «Erkin javoblar» yorliğida rejimni, murojaatlar uluşini (sukut bõyiça 25%) va sutkalik umumiy çaqiruvlar çegarasini (sukut bõyiça 600) tanlaydi. Mijoz soyani kõrmaydi; soya javobiga qõyilgan «Tõğri» yoki «Notõğri» belgisini faqat uni qõygan odam õzgartira oladi.
 
 ## 12. Ma'lum muammolar, e'lonlar va nomzodlar
 

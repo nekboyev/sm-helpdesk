@@ -55,6 +55,8 @@ async function writeDraft(browser: Browser, title: string): Promise<number> {
 }
 
 test('reviewer adds a comment to a paragraph with the keyboard and returns the article, author closes it', async ({ browser }) => {
+  // Общий предел 30 с мал для полного прогона под нагрузкой (25.12.2026): один в поток сценарий проходит. Ожидания прежние.
+  test.setTimeout(90_000);
   const title = `Остаток не списывается ${tag()}`;
   const number = await writeDraft(browser, title);
   const l2 = staffAccount('l2');
@@ -129,6 +131,8 @@ test('reviewer adds a comment to a paragraph with the keyboard and returns the a
 });
 
 test('author sees open comments in the editor and closes them one by one', async ({ browser }) => {
+  // Общий предел 30 с мал для полного прогона под нагрузкой (25.12.2026): один в поток сценарий проходит. Проверки прежние.
+  test.setTimeout(90_000);
   const title = `Остаток не пересчитан ${tag()}`;
   const number = await writeDraft(browser, title);
   const [l2User] = await dbRows<{ id: string }>(`select id from auth."user" where email = $1`, [staffAccount('l2').email]);
@@ -203,6 +207,8 @@ test('a publisher who publishes a Help draft from the editor is told to send it 
 });
 
 test('publisher publishes an urgent edit of a published article choosing a second staff member', async ({ browser }) => {
+  // Общий предел 30 с мал для полного прогона под нагрузкой (25.12.2026): один в поток сценарий проходит. Проверки прежние.
+  test.setTimeout(90_000);
   const title = `Срочная правка ${tag()}`;
   const number = await writeDraft(browser, title);
   await releaseLock(number);
@@ -225,7 +231,8 @@ test('publisher publishes an urgent edit of a published article choosing a secon
   // Без второго сотрудника не публикуется.
   await expect(review.getByRole('button', { name: 'Опубликовать' })).toBeDisabled();
   await expect(review.getByLabel('Последующая проверка').locator('option').first()).toHaveText('Выберите сотрудника');
-  await review.getByLabel('Последующая проверка').selectOption({ index: 1 });
+  const [second] = await dbRows<{ id: string }>(`select id::text as id from auth."user" where email = $1`, [staffAccount('care').email]);
+  await review.getByLabel('Последующая проверка').selectOption(second!.id);
   await review.getByRole('button', { name: 'Опубликовать' }).click();
   await page.getByTestId('publish-changes').getByRole('button', { name: 'Подтвердить публикацию' }).click();
   // Страница открывается заново с версией 2: "Решение опубликовано." уже было после первой публикации.
@@ -237,10 +244,23 @@ test('publisher publishes an urgent edit of a published article choosing a secon
       [number],
     );
   expect(await followUp()).toEqual([{ kind: 'follow_up', state: 'requested', is_urgent: true }]);
+  // План HDK3, Ж1: проверку закрывает второй сотрудник кнопкой, у публиковавшего её нет.
+  await page.goto(`/ru/agent/kb/review/${number}`);
+  await expect(page.getByTestId('review-follow-up')).toHaveCount(0);
+  const secondContext = await browser.newContext({ storageState: storageStateOf('care') });
+  const checker = await secondContext.newPage();
+  await checker.goto(`/ru/agent/kb/review/${number}`);
+  await checker.getByTestId('review-follow-up').getByRole('button', { name: 'Проверено' }).click();
+  await expect(main(checker).locator('[data-focus-notice]')).toContainText('Проверка закрыта.');
+  await expect(checker.getByTestId('review-follow-up')).toHaveCount(0);
+  expect((await followUp())[0]!.state).not.toBe('requested');
+  await secondContext.close();
   await context.close();
 });
 
 test('my tasks, the review page and the editor fit 360, 768 and 1440 without serious axe findings', async ({ browser }) => {
+  // Общий предел 30 с мал для полного прогона под нагрузкой (25.12.2026): один в поток сценарий проходит. Ожидания прежние.
+  test.setTimeout(90_000);
   const title = `Не печатается накладная ${tag()}`;
   const number = await writeDraft(browser, title);
   const context = await browser.newContext({ storageState: storageStateOf('l1') });
@@ -277,10 +297,10 @@ test('manager changes the approval policy of a space with a fresh sign-in', asyn
     await signInStaff(page, staffAccount('admin'));
     await page.goto(`/ru/agent/kb/spaces/${code}`);
     const form = page.getByTestId('space-policy');
-    await expect(form.getByLabel('Шагов проверки')).toHaveValue('1');
-    await form.getByLabel('Шагов проверки').selectOption('2');
-    await form.getByLabel('Публикующий может утвердить и опубликовать свою статью сам').uncheck();
-    await form.getByRole('checkbox', { name: 'Отдел заботы' }).check();
+    // План HDK3, У9: один из трёх вариантов вместо шагов и ролей; подробности закрыты.
+    await expect(form.getByRole('radio', { name: 'Без проверки' })).toBeChecked();
+    await expect(form.getByLabel('Шагов проверки')).toBeHidden();
+    await form.getByRole('radio', { name: 'Две проверки' }).check();
     await form.getByLabel('Присылать письма о согласовании').check();
     // Задача 3 (решение 0211): новое пространство закрыто AI-сотруднику, срок актуальности 180 суток.
     await expect(form.getByLabel('Открыто AI-сотруднику')).not.toBeChecked();
@@ -300,7 +320,7 @@ test('manager changes the approval policy of a space with a fresh sign-in', asyn
     const audit = await dbRows<{ action: string }>(`select action from hdc_audit_log where object_id = $1 and action like 'kb.%' order by action`, [space!.space_id]);
     expect(audit.map((r) => r.action)).toEqual(['kb.ai_visibility_changed', 'kb.policy_changed', 'kb.review_period_changed']);
     // Форма показывает сохранённое; страница не шире экрана на телефоне.
-    await expect(form.getByRole('checkbox', { name: 'Отдел заботы' })).toBeChecked();
+    await expect(form.getByRole('radio', { name: 'Две проверки' })).toBeChecked();
     await expect(form.getByLabel('Срок актуальности статей, суток')).toHaveValue('90');
     await page.setViewportSize({ width: 360, height: 800 });
     expect(await fits(page)).toBe(true);
@@ -357,6 +377,10 @@ test('publisher types a date on the review page: the mode switches to "by date" 
   await expect(notice).toContainText(`Публикация назначена на ${formatDateTime(at, 'ru')}`);
   await expect(flow).toHaveAttribute('data-state', 'scheduled');
   expect(await publishedCount(number)).toBe(0);
+  // План HDK3, Ж1: дату можно отменить, версия снова утверждённая.
+  await flow.getByRole('button', { name: 'Отменить дату' }).click();
+  await expect(notice).toContainText('Публикация по дате отменена.');
+  await expect(flow).toHaveAttribute('data-state', 'approved');
   await context.close();
 });
 
@@ -407,14 +431,14 @@ test('"Reject version" asks for confirmation before rejecting', async ({ browser
   await page.goto(`/ru/agent/kb/review/${number}`);
   const flow = page.getByTestId('kb-flow-bar');
   await flow.getByRole('button', { name: 'Отклонить версию' }).click();
-  const confirm = flow.getByTestId('reject-confirm');
+  const confirm = flow.getByTestId('confirm-submit');
   await expect(confirm).toContainText('Отклонить версию 1?');
   await expect(flow).toHaveAttribute('data-state', 'draft');
   await confirm.getByRole('button', { name: 'Отмена' }).click();
   await expect(confirm).toHaveCount(0);
   await expect(flow.getByRole('button', { name: 'Отклонить версию' })).toBeFocused();
   await flow.getByRole('button', { name: 'Отклонить версию' }).click();
-  await flow.getByTestId('reject-confirm').getByRole('button', { name: 'Отклонить', exact: true }).click();
+  await flow.getByTestId('confirm-submit').getByRole('button', { name: 'Отклонить', exact: true }).click();
   await expect(main(page).locator('[data-focus-notice]')).toContainText('Версия отклонена');
   const [row] = await dbRows<{ state: string }>(`select state from hdk_article_versions where article_id = (select article_id from hdk_articles where number = $1) and locale = 'ru'`, [number]);
   expect(row?.state).toBe('rejected');

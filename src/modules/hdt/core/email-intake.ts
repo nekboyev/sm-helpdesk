@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { type ClientActor, type SystemActor, withActor } from '@/db/with-actor';
 import { consumeRateLimit, enqueue, rateKey, recordTicketSignature, wakeAutomation } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from '../api/rate-rules';
 import {
   classifyAuto,
   cleanSubject,
@@ -204,8 +204,8 @@ async function publishReply(actor: SystemActor, letter: Letter, ticket: Ticket, 
   await afterCommit(attached ? queued : []);
   // Благодарность на решённое уточняется у модели (FR-TK-14, план M5b, решение 24), как у ответа в портале.
   // Ответ письмом будит помощника, как ответ в портале (HDA2, Б1, FR-AI-09).
-  if (result === 'reply') await assistantOnClientReply(ticket.ticketId);
-  if (result === 'reply') await thanksOnClientReply(ticket.ticketId);
+  if (result === 'reply') await assistantOnClientReply({ ticketId: ticket.ticketId, orgId: ticket.orgId });
+  if (result === 'reply') await thanksOnClientReply({ ticketId: ticket.ticketId, orgId: ticket.orgId });
   return result;
 }
 

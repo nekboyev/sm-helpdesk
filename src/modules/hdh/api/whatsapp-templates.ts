@@ -7,12 +7,13 @@ import { waTemplates } from '../schema';
 import type { ChannelAccount } from '../adapter';
 import { accountsOfKind } from '../core/accounts';
 import { whatsappFor } from '../core/whatsapp-clients';
+import { requireAdmin } from './guards';
 
 // Модуль hdh, слой api: шаблоны сообщений WhatsApp (веха C5; ТЗ 19.13 "wa_templates", CH-33; план C5, решение 5).
 // Синхронизация с кабинетом Meta: название, язык, категория, состояние утверждения, текст и число переменных. Раз в
 // сутки задачей и кнопкой администратора. Шаблоны, которых в Meta больше нет, удаляются из списка.
 
-const SYSTEM: SystemActor = { type: 'system', job: 'channel.whatsapp' };
+const SYSTEM: SystemActor = { type: 'system', job: 'channel.whatsapp', wide: 'portal' };
 
 export type WaTemplateRow = { name: string; locale: string; category: string; status: string; variables: number; syncedOn: Date };
 
@@ -49,7 +50,7 @@ async function syncOne(system: SystemActor, account: ChannelAccount): Promise<nu
 
 /** Кнопка "Синхронизировать шаблоны" на экране "Каналы": только администратор. */
 export async function syncWhatsAppTemplatesNow(ctx: StaffContext): Promise<number> {
-  if (ctx?.actor?.type !== 'staff' || ctx.actor.staffRole !== 'admin') throw new HdhError('forbidden');
+  requireAdmin(ctx);
   return syncWhatsAppTemplates(SYSTEM);
 }
 

@@ -1,4 +1,5 @@
 import 'server-only';
+import { adminGuards } from '@/modules/hdc/api';
 import { eq } from 'drizzle-orm';
 import * as z from 'zod';
 import { type SystemActor, withActor } from '@/db/with-actor';
@@ -25,6 +26,9 @@ import { agentAvailability } from '../schema';
 import { AVAILABILITY_STATUSES, LIVE_CHAT_ROLES, MAX_LIVE_CHATS_LIMIT } from '../pref';
 import { logFailure, requireSystem } from '../guard';
 
+/** Проверка администратора общая для всех модулей (решение 0656). */
+const { requireAdmin } = adminGuards(HdtError);
+
 // Модуль hdt, слой api: доступность сотрудников для онлайн-чата и распределение живых чатов (веха C3, ТЗ 19.9,
 // CH-38, CH-39; план C3, решения 4-6; решение 0268). Состояние сотрудник задаёт только себе, предел меняет
 // администратор, распределяет система.
@@ -44,8 +48,8 @@ export async function setAvailability(ctx: Pick<StaffContext, 'actor'>, input: u
   await setOwnAvailabilityTx(ctx.actor, data.status, now);
   // Сбой распределения не превращает сохранённое состояние в ошибку (проверка C3, находка 13).
   // Сбой пишется в журнал работы: чаты, оставшиеся за ушедшим, снимет следующий шаг chat.tick (HDT2, К14, К24).
-  if (data.status === 'online') await distributeWaitingChats({ type: 'system', job: 'chat.assign' }, now).catch(logFailure('chat.distribute_failed', 0));
-  else await releaseLiveChatsOf({ type: 'system', job: 'chat.assign' }, [ctx.actor.userId], now).catch(logFailure('chat.release_failed', 0));
+  if (data.status === 'online') await distributeWaitingChats({ type: 'system', job: 'chat.assign', wide: 'cross' }, now).catch(logFailure('chat.distribute_failed', 0));
+  else await releaseLiveChatsOf({ type: 'system', job: 'chat.assign', wide: 'cross' }, [ctx.actor.userId], now).catch(logFailure('chat.release_failed', 0));
 }
 
 /**
@@ -85,11 +89,11 @@ export async function touchAvailability(ctx: Pick<StaffContext, 'actor'>, now: D
 /** Предел одновременных чатов сотрудника (решение 4): только администратор. */
 export async function setMaxLiveChats(ctx: Pick<StaffContext, 'actor'>, input: unknown): Promise<void> {
   const data = parseInput(maxInput, input);
-  if (ctx.actor.staffRole !== 'admin') throw new HdtError('forbidden');
+  requireAdmin(ctx);
   // Только сотрудник с ролью чата (проверка C3, находка 9): не клиент и не несуществующий пользователь.
   if (!(await staffRoster()).some((m) => m.userId === data.userId && canGoLive(m.role))) throw new HdtError('invalid_input');
   // Строки ещё нет (сотрудник не выходил на линию): система заводит её "Не на линии", дальше предел ставит администратор.
-  await withActor({ type: 'system', job: 'chat.availability' }, (tx) => tx.insert(agentAvailability).values({ userId: data.userId }).onConflictDoNothing());
+  await withActor({ type: 'system', job: 'chat.availability', wide: 'portal' }, (tx) => tx.insert(agentAvailability).values({ userId: data.userId }).onConflictDoNothing());
   await setMaxLiveChatsTx(ctx.actor, data.userId, data.max);
 }
 

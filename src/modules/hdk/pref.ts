@@ -145,6 +145,9 @@ export const SPACE_CODE_PATTERN = /^[a-z][a-z0-9_]{1,39}$/;
 /** Самая широкая аудитория статей пространства (hdk_spaces_c2). */
 export const SPACE_AUDIENCES = ['internal', 'clients', 'public'] as const;
 export type SpaceAudience = (typeof SPACE_AUDIENCES)[number];
+/** Вид базы (план HDK3, часть В): статьи или документация API из спецификации. */
+export const SPACE_KINDS = ['help', 'api'] as const;
+export type SpaceKind = (typeof SPACE_KINDS)[number];
 /** Уровни доступа к пространству (ТЗ 18.5): уровень N включает права всех уровней ниже. */
 export const KB_LEVELS = { none: 0, reader: 1, author: 2, reviewer: 3, publisher: 4, manager: 5 } as const;
 export type KbLevel = (typeof KB_LEVELS)[keyof typeof KB_LEVELS];
@@ -372,6 +375,14 @@ export const MEDIA_REPLACED_TTL_MS = 24 * 60 * 60 * 1000;
  */
 export const READER_TYPES = ['solution', 'instruction', 'faq', 'release_note'] as const satisfies readonly ArticleType[];
 export type ReaderType = (typeof READER_TYPES)[number];
+/**
+ * Виды, которые открывает читателем сотрудник (план HDK3, часть Б): к видам справки добавлен регламент, он всегда
+ * внутренний (hdk_articles_c12). Фрагмент для AI остаётся в редакторе: статьёй он не читается (KB-28).
+ */
+export const STAFF_READER_TYPES = [...READER_TYPES, 'regulation'] as const satisfies readonly ArticleType[];
+export type StaffReaderType = (typeof STAFF_READER_TYPES)[number];
+/** Вид статьи, созданной одним нажатием из дерева (план HDK3, А2): шаги без обязательного модуля. */
+export const QUICK_ARTICLE_TYPE = 'instruction' satisfies ArticleType;
 /** Причина плохой оценки статьи (KB-62; hdk_feedback, миграция 0188): устарела, непонятно, не мой случай, не помогло. */
 export const FEEDBACK_REASONS = ['outdated', 'unclear', 'not_my_case', 'did_not_help'] as const;
 export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
@@ -412,6 +423,11 @@ export type KbSearchZone = (typeof KB_SEARCH_ZONES)[number];
 /** Вид спрашивающего в журнале поиска и ответах: посетитель или клиент. Пользователя и организации в строке нет. */
 export const KB_ACTOR_KINDS = ['public', 'client'] as const;
 export type KbActorKind = (typeof KB_ACTOR_KINDS)[number];
+/** Журнал поиска ведёт и поиск сотрудника в рабочем месте (план HDK3, Б2; миграция 0602): своя зона и свой вид. */
+export const SEARCH_LOG_ZONES = [...KB_SEARCH_ZONES, 'agent'] as const;
+export type SearchLogZone = (typeof SEARCH_LOG_ZONES)[number];
+export const SEARCH_LOG_ACTORS = [...KB_ACTOR_KINDS, 'staff'] as const;
+export type SearchLogActor = (typeof SEARCH_LOG_ACTORS)[number];
 /** Источник пробела в знаниях (ТЗ 18.8, kb_gaps.source; решение 9 плана K4): поиск без результата, обращение, передача помощника. */
 export const GAP_SOURCES = ['search', 'ticket', 'ai_handoff'] as const;
 export type GapSource = (typeof GAP_SOURCES)[number];
@@ -536,6 +552,14 @@ export const ATTENTION_NO_VIEWS_DAYS = 180;
 export const ATTENTION_LIST_MAX = 200;
 
 /** Адрес отдельной справки (EXT1-4d, миграция 0327, ограничение hdk_help_sites_c1): от двух знаков, без занятых слов. */
+/** Свой домен сайта базы (план HDK3, Д3): ждёт запись DNS, ждёт сертификат, работает, отвечает другой сервер. */
+export const SITE_DOMAIN_STATUSES = ['dns', 'certificate', 'active', 'error'] as const;
+export type SiteDomainStatus = (typeof SITE_DOMAIN_STATUSES)[number];
+/** Блоки главной сайта базы (Д2), порядок задаёт администратор. */
+export const SITE_HOME_BLOCKS = ['sections', 'popular', 'releases', 'ask'] as const;
+export type SiteHomeBlock = (typeof SITE_HOME_BLOCKS)[number];
+export type SiteFooterLink = { label: string; url: string };
+export const SITE_FOOTER_LINKS_MAX = 6;
 export const HELP_SITE_CODE_PATTERN = /^(?!(?:search|releases|feed)$)[a-z][a-z0-9-]{1,29}$/;
 /** Цвет полосы отдельной справки: только из списка цветов токенов (раздел 8.11 ТЗ; ограничение hdk_help_sites_c2). */
 export const HELP_SITE_ACCENTS = ['brand', 'blue', 'green', 'orange', 'purple', 'teal'] as const;

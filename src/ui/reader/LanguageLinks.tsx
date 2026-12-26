@@ -5,6 +5,7 @@ import { LOCALES, type Locale } from '@/i18n/locales';
 import { usePathname } from '@/i18n/navigation';
 import { cn } from '@/ui/cn';
 import { readerPathInLocale } from './paths';
+import { useSiteAddress, useSitePath } from './SiteAddress';
 
 /**
  * Выбор языка открытой справки: три обычные ссылки на ту же страницу с другим языком в адресе (решение 14 плана K3).
@@ -26,18 +27,21 @@ export function LanguageLinks({
 }) {
   const path = usePathname();
   const search = useSearchParams();
+  const site = useSiteAddress();
+  const short = useSitePath();
+  const page = !site || path.startsWith('/releases') || path.startsWith('/legal') ? path : `/kb${path === '/' ? '' : path}`;
   return (
     <nav aria-label={label} data-testid="reader-languages" className={className}>
       <ul className={vertical ? 'flex flex-col' : 'flex items-center'}>
         {LOCALES.map((code) => (
           <li key={code}>
             <a
-              href={readerPathInLocale(code, path, search)}
+              href={short(readerPathInLocale(code, page, search))}
               hrefLang={code}
               lang={code}
               aria-current={code === locale ? 'true' : undefined}
               className={cn(
-                'inline-flex min-h-11 min-w-11 items-center rounded-control px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex min-h-target min-w-target items-center rounded-control px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 vertical ? 'w-full justify-start gap-2' : 'justify-center uppercase',
                 code === locale ? 'font-bold underline underline-offset-4' : 'font-medium hover:underline',
               )}

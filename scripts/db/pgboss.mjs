@@ -22,6 +22,9 @@ export const QUEUES = {
   // Так же для отправки писем, разбора событий и вебхуков ниже. При смене политики очередь пересоздаётся: ждущие
   // задачи этих очередей пропадают без вреда, работа лежит в таблицах очередей и берётся следующим запуском.
   'tickets.minute': { policy: 'stately', retryLimit: 0, expireInSeconds: 300, deleteAfterSeconds: 86_400 },
+  // Пересчёт сроков по кнопке (план HDR2, 0.3): повтор безопасен, посчитанные обращения уже не меняются. Одна ждущая и
+  // одна выполняемая: праздники, сохранённые во время пересчёта, возьмёт следующий.
+  'tickets.sla_recalc': { policy: 'stately', retryLimit: 3, retryDelay: 60, expireInSeconds: 1800, deleteAfterSeconds: 86_400 },
   // Пределы расходов на AI (план M5b, решение 11): следующий запуск через 10 минут догонит, повторов нет.
   'ai.budget': { policy: 'short', retryLimit: 0, expireInSeconds: 300, deleteAfterSeconds: 86_400 },
   // Всплеск сигнатуры (веха M8b, задача 8, решение 25): раз в 5 минут, без повторов, следующий обход догонит.
@@ -77,6 +80,10 @@ export const QUEUES = {
   'hrm.kpi_export': { policy: 'short', retryLimit: 0, expireInSeconds: 1800, deleteAfterSeconds: 86_400 * 40 },
   // Сигналы дежурным о состоянии портала (план W0, задача 4): раз в 5 минут, без повторов.
   'ops.watch': { policy: 'short', retryLimit: 0, expireInSeconds: 300, deleteAfterSeconds: 86_400 },
+  // Сигнал о действии администратора (план HDC2, 0.2): каждое действие своя задача, повторы при сбое почты и Telegram.
+  // Выполненные хранятся 15 суток: по ним считается сводка за неделю.
+  'ops.admin_action': { policy: 'standard', retryLimit: 5, retryDelay: 60, retryBackoff: true, retryDelayMax: 1800, expireInSeconds: 120, deleteAfterSeconds: 86_400 * 15 },
+  'ops.admin_digest': { policy: 'short', retryLimit: 3, retryDelay: 600, expireInSeconds: 120, deleteAfterSeconds: 86_400 * 15 },
   // Отметка "фоновый процесс жив" для /api/ready/worker (план подготовки M9, решение 5): раз в минуту, без повторов,
   // следующая минута догонит. Выполненные задачи хранятся сутки.
   'ops.heartbeat': { policy: 'short', retryLimit: 0, expireInSeconds: 60, deleteAfterSeconds: 86_400 },

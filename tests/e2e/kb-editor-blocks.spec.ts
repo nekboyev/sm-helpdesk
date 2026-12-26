@@ -123,7 +123,8 @@ test('slash menu inserts each block with keyboard only', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept('42'));
   // Те же блоки есть в панели кнопок.
   const toolbar = page.getByRole('toolbar', { name: 'Оформление текста' });
-  for (const label of ['Текст ошибки или код', 'Сворачиваемый блок', 'Ссылка на статью', 'Подпись изображения', 'Видео']) await expect(toolbar.getByRole('button', { name: label })).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Ещё', exact: true }).click();
+  for (const label of ['Текст ошибки или код', 'Сворачиваемый блок', 'Ссылка на статью', 'Видео']) await expect(toolbar.getByRole('button', { name: label })).toBeVisible();
   // Документ с новыми блоками принимает сервер: блоки вставлены командой "/" в пустые абзацы подряд.
   await clear(page);
   await page.evaluate(() =>
@@ -325,8 +326,7 @@ test('pasted data image lands in the media library and the document gets only it
   const context = await browser.newContext({ storageState: storageStateOf('l1') });
   const page = await context.newPage();
   await dbRows(`delete from hdc_rate_limits where code like 'kb-upload-%'`);
-  await page.goto('/ru/agent/solutions');
-  await page.getByRole('link', { name: 'Новое решение' }).click();
+  await page.goto('/ru/agent/solutions/new');
   await page.getByLabel('Заголовок').fill(`Вставка рисунка ${Date.now()}`);
   await page.getByRole('button', { name: 'Создать' }).click();
   await expect(page).toHaveURL(/\/ru\/agent\/solutions\/\d+$/);

@@ -16,6 +16,7 @@ import { LINE_ROLES, parse, requireFreshAdmin, requireLine } from './guards';
 import { HdhError } from '../error';
 import { CALL_SUMMARY_MAX, CALLS_LIST_DAYS, PBX_PROVIDERS, type CallDirection, type CallOutcome, type CallStatus } from '../pref';
 import { calls, staffExtensions } from '../schema';
+import { requireAdmin } from './guards';
 
 // Модуль hdh, слой api: телефония для сотрудника (веха C6; ТЗ 19.11, 19.14, CH-46, CH-47, CH-48, CH-51; план C6,
 // решения 4-9; решение 0271). Карточка звонка на внутреннем номере сотрудника, разбор после разговора, раздел
@@ -258,7 +259,7 @@ export type PbxOverview = {
 };
 
 export async function pbxOverview(ctx: StaffContext): Promise<PbxOverview> {
-  if (ctx?.actor?.type !== 'staff' || ctx.actor.staffRole !== 'admin') throw new HdhError('forbidden');
+  requireAdmin(ctx);
   const actor = ctx.actor;
   const rows = await accountsOfKind(actor, 'pbx');
   const stored = await storedSecretNames(rows.map((r) => r.accountId));
@@ -373,7 +374,7 @@ export async function callFromTicket(ctx: StaffContext, input: unknown): Promise
   if (!ticket) throw new HdhError('not_found');
   const clientNumber = (await lastCallNumberOf(actor, ticket.ticketId)) ?? (await memberPhoneForCall(ctx, ticket.authorId));
   if (!clientNumber) throw new HdhError('no_number');
-  const callId = await startOriginated(SYSTEM, { accountId: account.accountId, staffUserId: actor.userId, extension, number: clientNumber, ticketId: ticket.ticketId });
+  const callId = await startOriginated({ ...SYSTEM, wide: 'cross' }, { accountId: account.accountId, staffUserId: actor.userId, extension, number: clientNumber, ticketId: ticket.ticketId });
   if (!callId) throw new HdhError('call_in_progress');
   await withActor(actor, (tx) => writeAudit(tx, { action: 'call.originated', objectType: 'call', objectId: callId, diff: { ticketId: ticket.ticketId } }));
   let result: Awaited<ReturnType<typeof api.originate>>;
@@ -383,7 +384,7 @@ export async function callFromTicket(ctx: StaffContext, input: unknown): Promise
     result = { ok: false, reason: 'failed' };
   }
   if (!result.ok) {
-    await failOriginated(SYSTEM, callId);
+    await failOriginated({ ...SYSTEM, wide: 'cross' }, callId);
     throw new HdhError(result.reason === 'unsupported' ? 'call_unavailable' : 'call_failed');
   }
 }

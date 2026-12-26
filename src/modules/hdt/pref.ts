@@ -1,5 +1,6 @@
 // Модуль hdt (обращения), слой pref: константы и коды (docs/naming.md, раздел 5). Значения из ТЗ, раздел 7.2.
 
+import { PERMISSIONS } from '@/modules/hdc/pref';
 import type { DetectedType } from '@/modules/hdc/api';
 
 /** Тип обращения (FR-TK-01). */
@@ -35,7 +36,7 @@ export const CALM_STATUSES: readonly TicketStatus[] = ['waiting_customer', ...SE
 export const AVAILABILITY_STATUSES = ['online', 'away', 'offline'] as const;
 export type AvailabilityStatus = (typeof AVAILABILITY_STATUSES)[number];
 /** Роли, которые выходят на линию чата (решение 4): линии и администратор. */
-export const LIVE_CHAT_ROLES = ['agent_l1', 'agent_l2', 'care', 'admin', 'sales'] as const;
+export const LIVE_CHAT_ROLES = PERMISSIONS['chat.live'].roles;
 /** Роли линии для живого чата (решение 5): чат линии получает её роль или администратор, вышедший на линию. */
 export const LIVE_LINE_ROLES: Record<'l1' | 'l2' | 'care' | 'sales', readonly string[]> = { l1: ['agent_l1'], l2: ['agent_l2'], care: ['care'], sales: ['sales'] };
 /** Предел одновременных живых чатов по умолчанию и его границы (решение 4, макет 19.14 "2 из 4"). */
@@ -97,15 +98,15 @@ export const EVENT_KINDS = ['created', 'status', 'visibility', 'rated', 'priorit
 /** События, которые клиент может видеть. Остальные база принимает только внутренними (миграция 0021). */
 export const CLIENT_VISIBLE_EVENT_KINDS: readonly EventKind[] = ['created', 'status', 'visibility', 'rated', 'merge'];
 /** Кто из сотрудников ведёт обращения: product только читает (ТЗ 5.2). */
-export const STAFF_WRITE_ROLES = ['agent_l1', 'agent_l2', 'care', 'admin', 'sales'] as const;
+export const STAFF_WRITE_ROLES = PERMISSIONS['tickets.write'].roles;
 /** Ведёт ли роль обращения: одна проверка для экранов и ядра (HDT1, К4; решение 0554). */
 export function canWriteTickets(role: string): boolean {
   return (STAFF_WRITE_ROLES as readonly string[]).includes(role);
 }
 /** Кто смотрит отчёты и разборы (CSAT, NPS, проверка ответов): Customer Care и администратор (HDT1, К5; решение 0554). */
-export const REPORT_REVIEW_ROLES = ['care', 'admin'] as const;
+export const REPORT_REVIEW_ROLES = PERMISSIONS['reports.review'].roles;
 /** Кто ведёт обращения линии продаж (EXT1-5, решение 0348): роль продаж, Customer Care и администратор. */
-export const SALES_LINE_ROLES = ['sales', 'care', 'admin'] as const;
+export const SALES_LINE_ROLES = PERMISSIONS['tickets.sales_line'].roles;
 /**
  * Может ли роль менять обращение этой линии (триггер hdt_tickets_staff_guard, миграция 0328): продажи только линию
  * продаж, первая и вторая линия не линию продаж, остальные роли, которые ведут обращения, любую.
@@ -124,13 +125,13 @@ export function canBeAssignee(role: string, queue: string): boolean {
   return canHandleLine(role, queue) && (queue === 'l1' || queue === 'sales' || isDevelopmentRole(role));
 }
 /** Кто ставит "В разработке" и возвращает обращение на первую линию (ТЗ 5.2, FR-LINE-04). */
-export const DEVELOPMENT_ROLES = ['agent_l2', 'care', 'admin'] as const;
+export const DEVELOPMENT_ROLES = PERMISSIONS['tickets.develop'].roles;
 /** Ведёт ли роль обращения второй линии: берёт, назначает и бывает их исполнителем (решение 0031, п.15; MR1). */
 export function isDevelopmentRole(role: string): boolean {
   return (DEVELOPMENT_ROLES as readonly string[]).includes(role);
 }
 /** Кто видит срез показателей по организациям и выгрузку (решение 14); ещё руководители линий любой роли. */
-export const METRICS_BREAKDOWN_ROLES = ['care', 'product', 'admin'] as const;
+export const METRICS_BREAKDOWN_ROLES = PERMISSIONS['metrics.breakdown'].roles;
 
 /** Столбцы очереди, которые сотрудник может скрыть (MR12, решение 0509). Номер и тема видны всегда. */
 export const QUEUE_HIDEABLE_COLUMNS = ['priority', 'status', 'sla', 'assignee'] as const;
@@ -376,6 +377,8 @@ export const DAY_SETTINGS_DEFAULT = {
   [AUTOCLOSE_WAITING_SETTING]: 7,
   [UPDATE_DUE_SETTING]: 5,
 } as const;
+/** Уведомлять исполнителя, когда срок близок (FR-SLA-06; решение 0666). Настройки нет: уведомлять. */
+export const NOTIFY_SOON_SETTING = 'sla.notify_soon';
 /** Допустимые значения сроков в рабочих днях. */
 export const DAY_SETTING_MIN = 1;
 export const DAY_SETTING_MAX = 30;
@@ -467,6 +470,11 @@ export type AiPayload =
 export const INTAKE_CHANNELS = ['telegram', 'phone', 'email_direct', 'jira', 'other'] as const;
 export type IntakeChannel = (typeof INTAKE_CHANNELS)[number];
 
+/** Удаление вложений по сроку хранения (ТЗ 14.6): без строки или не true задача только считает. */
+export const RETENTION_ENABLED_SETTING = 'retention.client_data_enabled';
+/** Удаление обращений по сроку (решение 0511): по умолчанию выключено, отдельно от удаления вложений. */
+export const RETENTION_TICKETS_SETTING = 'retention.tickets_enabled';
+
 /** Настройка hdc_settings со списком пилотных организаций для сводки пилота (план M9, решение 11). */
 export const PILOT_ORGS_SETTING = 'pilot.org_ids';
 /** Пилотных организаций не больше: решение ТЗ 77 называет 3-5. */
@@ -489,16 +497,16 @@ export type PilotMetricKey = (typeof PILOT_METRICS)[number];
 /** Цель "решение в срок" (план ST1, Б4; решение 0570): стратегия Smartup требует больше 95% к концу 2027 года. */
 export const RESOLUTION_TARGET_SETTING = 'metrics.resolution_target';
 export const RESOLUTION_TARGET_DEFAULT = 90;
-export const RESOLUTION_TARGET_MIN = 80;
+/** Наименьшая цель "в срок", процентов. */
+export const SLA_TARGET_MIN = 80;
 
-/** Цель из настройки: целое от RESOLUTION_TARGET_MIN до 100, иначе значение по умолчанию. */
-export function resolutionTargetOf(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= RESOLUTION_TARGET_MIN && value <= 100 ? value : RESOLUTION_TARGET_DEFAULT;
-}
+/** Цель "первый ответ в срок" (план HDR2, 1.2): рядом с целью решения на экране сроков. */
+export const FIRST_RESPONSE_TARGET_SETTING = 'metrics.first_response_target';
+export const FIRST_RESPONSE_TARGET_DEFAULT = 95;
 
 export const PILOT_TARGETS: Record<PilotMetricKey, { target: number | null; direction: 'min' | 'max' | null }> = {
   portal_share: { target: 90, direction: 'min' },
-  first_response: { target: 95, direction: 'min' },
+  first_response: { target: FIRST_RESPONSE_TARGET_DEFAULT, direction: 'min' },
   // Цель из настройки metrics.resolution_target (план ST1, Б4): по умолчанию 90%, с июля 2027 года администратор ставит 95%.
   resolution: { target: RESOLUTION_TARGET_DEFAULT, direction: 'min' },
   ai_resolved: { target: 15, direction: 'min' },

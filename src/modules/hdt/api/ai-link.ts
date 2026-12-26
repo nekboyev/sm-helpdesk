@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import * as z from 'zod';
 import { type ClientActor, type SystemActor, withActor } from '@/db/with-actor';
 import { consumeRateLimit } from '@/modules/hdc/api';
-import { RATE_RULES } from '@/modules/hdc/pref';
+import { RATE_RULES } from './rate-rules';
 import { replyConfig } from '@/modules/hdn/api/inbound';
 import { replyRole } from '@/modules/hdu/api/recipients';
 import { type AiLinkChoice, parseAiCallbackData, parseAiLinkToken } from '../ai-link';
@@ -29,7 +29,7 @@ const secrets = (): string[] => {
 
 /** Обращение сообщения и актор получателя: действующее членство, автор или коллега при видимости "организация". */
 async function recipientOf(messageId: string, userId: string): Promise<{ actor: ClientActor; number: number } | null> {
-  const [row] = await withActor(SYSTEM, (tx) =>
+  const [row] = await withActor({ ...SYSTEM, wide: 'entry' }, (tx) =>
     tx
       .select({ number: tickets.number, orgId: tickets.orgId, authorId: tickets.authorId, visibility: tickets.visibility, authorType: ticketMessages.authorType })
       .from(ticketMessages)

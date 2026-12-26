@@ -3,11 +3,13 @@ import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test as anyTest } from 'vitest';
+import { expect, test as anyTest, vi } from 'vitest';
 
 // Сценарий идёт на сервере Linux: на Windows нет flock, другие пути и права файлов. Здесь тест только на Linux (CI и
 // сервер), на машине разработчика с Windows пропускается, а не падает (решение 0572).
 const test = anyTest.skipIf(process.platform === 'win32');
+// Один случай запускает сценарий выкладки один или несколько раз. Под нагрузкой полного прогона это дольше обычных 5 секунд.
+vi.setConfig({ testTimeout: 60_000 });
 
 // Выкладка и откат на сервере (ТЗ 13.6, шаги 7-8; решение 0187). Сценарий scripts/ops/deploy.sh запускается с
 // подставными командами git, docker, curl и sleep: проверяется порядок шагов, образ по идентификатору, проверка
@@ -96,6 +98,7 @@ esac`,
   "image load"*) echo "load $(cat "\${@: -1}")" >> "${log}"; ${opts.loadFails ? 'exit 1' : 'exit 0'};;
   "image inspect --format"*) echo "${opts.wrongId ? 'wrong' : '${@: -1}'} linux/amd64";;
   "image inspect"*) for id in ${(opts.missingImages ?? []).join(' ')}; do [ "\${@: -1}" = "$id" ] && exit 1; done; exit 0;;
+  *"config --images export"*) echo smartuphub:kb-export;;
   *"exec -T postgres psql"*) ${opts.unreadableAfter ? `if grep -q '^migrate ' "${log}"; then exit 1; fi;` : ''} cat "${root}/pgboss-version";;
   *"-T migrate"*) echo "migration-config $*" >> "${log}"; echo "migrate HUB_IMAGE=$HUB_IMAGE" >> "${log}"; ${opts.bumpPgboss ? `echo 47 > "${root}/pgboss-version";` : ''} ${opts.migrateFails ? 'exit 1' : 'exit 0'};;
   *" up -d"*) echo "profiles \${COMPOSE_PROFILES:-}" >> "${log}"; echo "up HUB_IMAGE=$HUB_IMAGE \${*##*up -d}" >> "${log}"; echo "$HUB_IMAGE" > "${root}/running";;
@@ -468,4 +471,14 @@ test('после заполнения окружения первичная пр
     expect(box.run(['preflight', 'v1.0.0', OLD_ID]).status).not.toBe(0);
     expect(box.calls().some(line => /^(migrate|up )/.test(line))).toBe(false);
   }
+});
+
+test('первичная проверка называет отсутствующий образ PDF: без него первый up -d остановился бы на полпути', () => {
+  const box = sandbox({ missingImages: ['smartuphub:kb-export'] });
+  unlinkSync(join(box.root, 'releases/current'));
+  expect(box.run(['prepare', 'v1.0.0']).status).toBe(0);
+  const check = box.run(['preflight', 'v1.0.0', OLD_ID]);
+  expect(check.status).toBe(1);
+  expect(check.stderr).toContain('smartuphub:kb-export');
+  expect(check.stderr).toContain('docker/kb-export');
 });

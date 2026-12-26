@@ -21,7 +21,8 @@
 #
 # Переменные:
 #   HUB_DIR         каталог портала с compose.prod.yaml (по умолчанию /opt/smartup-hub)
-#   BACKUP_DIR      каталог копий на сервере (по умолчанию /var/backups/smartup-hub)
+#   BACKUP_DIR      каталог копий на сервере (по умолчанию /var/backups/smartup-hub). Попадает в файлы служб, поэтому
+#                   свой каталог задают при каждом запуске; значение BACKUP_DIR в backup.env для копий важнее
 #   DEPLOY_USER     пользователь выкладки (по умолчанию deploy)
 #   PROVISION_ROOT  приставка к /etc для проверки сценария в песочнице (по умолчанию пусто)
 set -euo pipefail
@@ -108,6 +109,12 @@ has_copy_tools() { command -v age > /dev/null && command -v rclone > /dev/null; 
 install_copy_tools() { apt_install age rclone; }
 step "пакеты копий age и rclone" has_copy_tools install_copy_tools "sudo apt install -y age rclone"
 
+# Проверку защиты server-audit.mjs запускают на самом сервере, а не в контейнере: ей нужен Node, хватает пакета Ubuntu
+# 24.04. Версию спрашиваем у самого Node: пакет Ubuntu 22.04 это Node 12, сценарий на нём не разбирается.
+has_node() { [ "$(node -p 'parseInt(process.versions.node, 10)' 2> /dev/null | grep -Ex '[0-9]+' || echo 0)" -ge 18 ]; }
+install_node() { apt_install --no-install-recommends nodejs; }
+step "Node.js для server-audit.mjs" has_node install_node "нужен Node.js 18 или новее, в Ubuntu 24.04: sudo apt install -y --no-install-recommends nodejs"
+
 AUTO_UPGRADES="$ETC/apt/apt.conf.d/20auto-upgrades"
 has_auto_upgrades() { grep -qs 'APT::Periodic::Unattended-Upgrade "1"' "$AUTO_UPGRADES"; }
 set_auto_upgrades() {
@@ -119,6 +126,11 @@ step "автоматические обновления безопасности
 
 has_docker() { command -v docker > /dev/null && docker compose version > /dev/null 2>&1; }
 step "Docker Engine и Compose" has_docker "" "установить по официальной инструкции Docker для Ubuntu (launch.md, раздел 1)"
+
+# deploy.sh сверяет ID образа с индексом OCI из манифеста: такой ID хранит только хранилище образов containerd. С прежним
+# хранилищем первая же команда prepare отказывает. Сценарий его не переключает: смена прячет уже загруженные образы.
+has_containerd_store() { [[ "$(docker info --format '{{.DriverStatus}}' 2> /dev/null)" == *io.containerd.snapshotter.v1* ]]; }
+step "хранилище образов containerd" has_containerd_store "" "до загрузки образов добавить в $ETC/docker/daemon.json \"features\": { \"containerd-snapshotter\": true } и перезапустить Docker"
 
 # Ротация журналов Docker (ТЗ 13.8). Существующий файл с другими настройками не перезаписывается.
 DAEMON_JSON="$ETC/docker/daemon.json"
@@ -166,6 +178,8 @@ if id -u "$DEPLOY_USER" > /dev/null 2>&1; then
   dir_step "каталог секретов" "$HUB_DIR/secrets" "$DEPLOY_OWNER" 700
   dir_step "каталог выпусков" "$HUB_DIR/releases" "$DEPLOY_OWNER" 750
   dir_step "каталог комплектов выпуска" "$HUB_DIR/bundles" "$DEPLOY_OWNER" 750
+  # Эталон кладёт администратор отдельно от комплекта, пользователь выкладки его только читает (launch.md, раздел 13).
+  dir_step "каталог эталонов выпуска" "$HUB_DIR/trusted" "0:0" 755
 else
   miss "каталоги портала: сначала нужен пользователь выкладки $DEPLOY_USER"
 fi
@@ -219,7 +233,7 @@ step "сценарии сервера той же версии, что клон 
 # --- Таймеры systemd ------------------------------------------------------------------------------------------------
 
 UNIT_DIR="$ETC/systemd/system"
-render_unit() { sed "s#/opt/smartup-hub#$HUB_DIR#g" "$1"; }
+render_unit() { sed -e "s#/opt/smartup-hub#$HUB_DIR#g" -e "s#/var/backups/smartup-hub#$BACKUP_DIR#g" "$1"; }
 units_installed() {
   local file
   for file in "$SRC"/systemd/*.service "$SRC"/systemd/*.timer; do
@@ -238,7 +252,8 @@ step "файлы служб и таймеров systemd" units_installed install
 
 timer_step() {
   local timer="$1.timer"
-  if systemctl is-enabled --quiet "$timer" 2> /dev/null; then
+  # Включённый таймер могли остановить на время работ (restore.md): до перезагрузки сервера он сам не запустится.
+  if systemctl is-enabled --quiet "$timer" 2> /dev/null && systemctl is-active --quiet "$timer" 2> /dev/null; then
     say "есть" "таймер $timer"
   elif [ "$MODE" = apply ] && systemctl enable --now "$timer" > /dev/null; then
     say "сделано" "таймер $timer"

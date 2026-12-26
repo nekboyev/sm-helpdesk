@@ -7,6 +7,7 @@
 #
 # Настройки окружения (у всех есть значения по умолчанию):
 #   HUB_DIR             каталог портала с compose.prod.yaml, по умолчанию /opt/smartup-hub
+#   BACKUP_DIR          каталог копий, по умолчанию /var/backups/smartup-hub
 #   HOST_WATCH_PATHS    тома через пробел, по умолчанию том базы Docker и каталог копий
 #   HOST_WATCH_MEMINFO  по умолчанию /proc/meminfo
 #   HOST_WATCH_LOADAVG  по умолчанию /proc/loadavg
@@ -14,7 +15,13 @@
 set -euo pipefail
 
 HUB_DIR="${HUB_DIR:-/opt/smartup-hub}"
-PATHS="${HOST_WATCH_PATHS:-/var/lib/docker/volumes /var/backups/smartup-hub}"
+# compose.prod.yaml требует HUB_IMAGE для любой команды, даже exec, а таймер systemd не читает профиль администратора:
+# образ берётся из записи текущего выпуска (deploy.sh).
+if [ -z "${HUB_IMAGE:-}" ] && [ -r "$HUB_DIR/releases/current" ]; then
+  HUB_IMAGE=$(awk 'NR == 1 { print $2 }' "$HUB_DIR/releases/current")
+fi
+export HUB_IMAGE="${HUB_IMAGE:-}"
+PATHS="${HOST_WATCH_PATHS:-/var/lib/docker/volumes ${BACKUP_DIR:-/var/backups/smartup-hub}}"
 MEMINFO="${HOST_WATCH_MEMINFO:-/proc/meminfo}"
 LOADAVG="${HOST_WATCH_LOADAVG:-/proc/loadavg}"
 CPUS="${HOST_WATCH_NPROC:-$(nproc)}"

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test as anyTest } from 'vitest';
@@ -24,7 +24,7 @@ const TIMERS = ['hub-backup', 'hub-audit-export', 'hub-wal-ship', 'hub-base-back
 
 const unit = (name: string) => readFileSync(join(UNITS, name), 'utf8');
 
-type Opts = { uid?: string; backupEnv?: boolean; daemonJson?: string; crontab?: string; env?: string };
+type Opts = { uid?: string; noNode?: boolean; oldNode?: boolean; classicStore?: boolean; backupEnv?: boolean; daemonJson?: string; crontab?: string; env?: string };
 
 function sandbox(opts: Opts = {}) {
   const root = mkdtempSync(join(tmpdir(), 'hub-provision-'));
@@ -49,21 +49,25 @@ esac`,
   stub('getent', 'exit 0');
   stub('useradd', 'echo "useradd $*" >> "$SANDBOX/calls"; echo "${@: -1}" >> "$SANDBOX/state/users"');
   stub('usermod', 'echo "usermod $*" >> "$SANDBOX/calls"; echo docker > "$SANDBOX/state/groups"');
-  // Установка пакета: после неё команды age и rclone появляются на сервере.
+  // Установка пакета: после неё команды age, rclone и node появляются на сервере. Права на запуск ставит /bin/chmod:
+  // chmod в песочнице подставной, без них Linux новую команду не найдёт.
   stub(
     'apt-get',
     `echo "apt-get $*" >> "$SANDBOX/calls"
 for arg in "$@"; do
-  case "$arg" in age|rclone) printf '#!/usr/bin/env bash\\nexit 0\\n' > "$SANDBOX/bin/$arg"; chmod 755 "$SANDBOX/bin/$arg";; esac
+  case "$arg" in age|rclone) printf '#!/usr/bin/env bash\\nexit 0\\n' > "$SANDBOX/bin/$arg"; /bin/chmod 755 "$SANDBOX/bin/$arg";;
+    nodejs) printf '#!/usr/bin/env bash\\necho ${opts.oldNode ? 12 : 18}\\n' > "$SANDBOX/bin/node"; /bin/chmod 755 "$SANDBOX/bin/node";; esac
 done`,
   );
-  stub('docker', 'echo "docker $*" >> "$SANDBOX/calls"; exit 0');
+  // Хранилище образов: containerd (новые установки Docker 29) или прежнее.
+  stub('docker', `echo "docker $*" >> "$SANDBOX/calls"; case "$1" in info) echo '${opts.classicStore ? '[[Backing Filesystem extfs]]' : '[[driver-type io.containerd.snapshotter.v1]]'}';; esac; exit 0`);
   stub(
     'systemctl',
     `echo "systemctl $*" >> "$SANDBOX/calls"
 case "$1" in
   is-enabled) grep -qx "\${@: -1}" "$SANDBOX/state/enabled" 2>/dev/null;;
-  enable) shift; for arg in "$@"; do case "$arg" in --*) ;; *) echo "$arg" >> "$SANDBOX/state/enabled";; esac; done;;
+  is-active) ! grep -qx "\${@: -1}" "$SANDBOX/state/stopped" 2>/dev/null;;
+  enable) shift; rm -f "$SANDBOX/state/stopped"; for arg in "$@"; do case "$arg" in --*) ;; *) echo "$arg" >> "$SANDBOX/state/enabled";; esac; done;;
 esac`,
   );
   stub('crontab', 'cat "$SANDBOX/state/crontab" 2>/dev/null || exit 1');
@@ -85,7 +89,7 @@ echo "$own $mode"`,
 
   // В Git Bash путь к заглушкам строим уже в формате POSIX. Без заглушек запуск запрещён.
   const wrapper = `
-    export SANDBOX="$PWD" PATH="$PWD/bin:$PATH" HUB_DIR="$PWD/hub" BACKUP_DIR="$PWD/backups" PROVISION_ROOT="$PWD/sys"
+    export SANDBOX="$PWD" PATH="$PWD/bin:${opts.noNode ? '/usr/bin:/bin' : '$PATH'}" HUB_DIR="$PWD/hub" BACKUP_DIR="$PWD/backups" PROVISION_ROOT="$PWD/sys"
     for tool in id useradd usermod apt-get docker systemctl crontab chown chmod stat; do
       [[ "$(command -v "$tool")" == "$PWD/bin/$tool" ]] || exit 125
     done
@@ -139,6 +143,19 @@ test('каждая служба запускает один сценарий и�
   for (const script of SCRIPTS) expect(provision).toContain(script);
 });
 
+// Node машины разработки лежит вне /usr/bin (установка в /usr/local, Git Bash на Windows). Иначе случай не воспроизвести.
+anyTest.skipIf(existsSync('/usr/bin/node'))('на сервере нет Node: check называет его, apply ставит, иначе server-audit.mjs не запустить', { timeout: 120_000 }, () => {
+  const box = sandbox({ noNode: true });
+  expect(box.run('check').stdout).toMatch(/^нет\s+Node\.js для server-audit\.mjs/m);
+  expect(box.calls()).not.toMatch(/^apt-get/m);
+  expect(box.run('apply').stdout).toMatch(/^сделано\s+Node\.js для server-audit\.mjs/m);
+  expect(box.calls()).toMatch(/^apt-get install -y --no-install-recommends nodejs$/m);
+});
+
+anyTest.skipIf(existsSync('/usr/bin/node'))('пакет Ubuntu 22.04 ставит Node 12, server-audit.mjs на нём не запускается: пункт остаётся "нет"', { timeout: 120_000 }, () => {
+  expect(sandbox({ noNode: true, oldNode: true }).run('apply').stdout).toMatch(/^нет\s+Node\.js для server-audit\.mjs: .*18/m);
+});
+
 test('check на пустом сервере сообщает расхождения и ничего не меняет', () => {
   const box = sandbox();
   const result = box.run('check');
@@ -169,6 +186,15 @@ test('apply ставит сценарии, таймеры и настройки;
   const installed = box.read('sys/etc/systemd/system/hub-backup.service');
   expect(installed).toContain('/hub/backup.sh');
   expect(installed).not.toContain('/opt/smartup-hub');
+  // Сценарии берут каталог портала из HUB_DIR: без него служба искала бы releases/current и сегменты в /opt.
+  for (const name of TIMERS) expect(box.read(`sys/etc/systemd/system/${name}.service`)).toMatch(/^Environment=HUB_DIR=\/.*\/hub$/m);
+  expect(box.read('sys/etc/systemd/system/hub-wal-ship.service')).toMatch(/^Environment=WAL_DIR=\/.*\/hub\/wal-archive$/m);
+  // Каталог копий тоже свой: иначе копии шли бы в каталог по умолчанию, а не в подготовленный.
+  for (const name of ['hub-backup', 'hub-audit-export', 'hub-base-backup', 'hub-host-watch']) {
+    const service = box.read(`sys/etc/systemd/system/${name}.service`);
+    expect(service, name).toMatch(/^Environment=BACKUP_DIR=\/.*\/backups$/m);
+    expect(service, name).not.toContain('/var/backups/smartup-hub');
+  }
   expect(box.enabled().sort()).toEqual(['hub-audit-export.timer', 'hub-backup.timer', 'hub-host-watch.timer']);
   expect(box.calls()).toMatch(/^systemctl daemon-reload$/m);
   expect(box.calls()).toMatch(/^useradd .*deploy$/m);
@@ -184,6 +210,9 @@ test('apply ставит сценарии, таймеры и настройки;
   expect(box.record('mode', 'hub')).toBe('750');
   expect(box.record('own', 'hub/secrets')).toBe('1001:1001');
   expect(box.record('mode', 'hub/secrets')).toBe('700');
+  // Эталоны выпуска у root: пользователь выкладки их читает, но не меняет.
+  expect(box.record('own', 'hub/trusted')).toBe('0:0');
+  expect(box.record('mode', 'hub/trusted')).toBe('755');
   expect(box.record('own', 'backups')).toBe('0:0');
   expect(box.record('mode', 'backups')).toBe('700');
   expect(box.record('mode', 'hub/backup.env')).toBe('600');
@@ -211,6 +240,30 @@ slow('apply --wal готовит каталог архива журнала ба
   expect(box.enabled().sort()).toEqual(['hub-audit-export.timer', 'hub-backup.timer', 'hub-base-backup.timer', 'hub-host-watch.timer', 'hub-wal-ship.timer']);
 });
 
+slow('нет каталога эталонов выпуска: check называет его и не создаёт, apply создаёт', () => {
+  const box = sandbox();
+  expect(box.run('apply').status).toBe(0);
+  rmSync(join(box.root, 'hub/trusted'), { recursive: true });
+  const result = box.run('check');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toMatch(/^нет\s+каталог эталонов выпуска: .*\/hub\/trusted, владелец 0:0, права 755$/m);
+  expect(existsSync(join(box.root, 'hub/trusted'))).toBe(false);
+  expect(box.run('apply').stdout).toMatch(/^сделано\s+каталог эталонов выпуска$/m);
+  expect(existsSync(join(box.root, 'hub/trusted'))).toBe(true);
+});
+
+slow('включённый, но остановленный таймер назван: после восстановления копии сами не пойдут', () => {
+  const box = sandbox();
+  expect(box.run('apply').status).toBe(0);
+  writeFileSync(join(box.root, 'state/stopped'), 'hub-backup.timer\n');
+  const check = box.run('check');
+  expect(check.status).toBe(1);
+  expect(check.stdout).toMatch(/^нет {2}таймер hub-backup\.timer/m);
+  expect(check.stdout).toMatch(/^есть {2}таймер hub-host-watch\.timer/m);
+  expect(box.run('apply').stdout).toMatch(/^сделано {2}таймер hub-backup\.timer/m);
+  expect(box.run('check').status).toBe(0);
+});
+
 slow('без backup.env таймеры копий не включаются, сервер не считается готовым', () => {
   const box = sandbox({ backupEnv: false });
   const result = box.run('apply');
@@ -226,6 +279,16 @@ slow('чужой daemon.json без ротации журналов не пер�
   expect(result.status).toBe(1);
   expect(result.stdout).toMatch(/^нет\s+.*daemon\.json/m);
   expect(box.read('sys/etc/docker/daemon.json')).toBe(custom);
+});
+
+slow('прежнее хранилище образов Docker названо: deploy.sh prepare сверяет ID индекса, который хранит только containerd', () => {
+  const box = sandbox({ classicStore: true });
+  const result = box.run('apply');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toMatch(/^нет\s+.*containerd-snapshotter/m);
+  // Смена хранилища прячет загруженные образы: сценарий её не делает сам.
+  expect(box.read('sys/etc/docker/daemon.json')).not.toContain('containerd-snapshotter');
+  expect(sandbox().run('apply').stdout).toMatch(/^есть\s+.*containerd/m);
 });
 
 slow('строки cron прежней установки названы: иначе копии пошли бы дважды', () => {

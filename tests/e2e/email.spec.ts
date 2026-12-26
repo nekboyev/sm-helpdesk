@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { dbRows } from './helpers/db';
 import { intakeOf, outboxMail, postWebhook, sendLetter, unknownAddress } from './helpers/inbound';
-import { signInAsCustom, uniqueSub } from './helpers/client';
+import { signInAsCustom, uniqueSub, withOwnAddress } from './helpers/client';
 import { mailLink } from './helpers/mail';
 import { storageStateOf } from './helpers/staff';
 import { confirmReply } from './helpers/ticket-page';
@@ -42,6 +42,7 @@ test('сценарий 17: письмо с неизвестного адреса
 
   const guestContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const guest = await guestContext.newPage();
+  await withOwnAddress(guest);
   await guest.goto(await mailLink(address, 'invitation'));
   await expect(guest.getByRole('heading', { level: 1 })).toContainText('ACME Trade');
   await guest.getByLabel('Ваше имя').fill('Бобур');

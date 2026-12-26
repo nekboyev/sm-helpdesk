@@ -3,6 +3,7 @@ import { paletteResponse } from '@/app/api/agent/palette/http';
 import { paletteKinds, type PaletteGroup } from '@/lib/palette';
 import type { StaffContext } from '@/modules/hdu/api';
 import { directoryOrgIds, paletteOrgScope } from '@/modules/hdu/core/directory-search';
+import { setLogSinkForTests } from '@/lib/log';
 import { foldText } from '@/lib/search-fold';
 
 const mock = vi.hoisted(() => {
@@ -175,4 +176,22 @@ test('исходный запрос уходит в источник до огр
   expect((await send({ original: 'true' })).status).toBe(400);
   const [regular] = await groupsOf(await send({ page: { kind: 'people' } }));
   expect((await send({ original: true, page: { ...page, after: regular!.next } })).status).toBe(400);
+});
+
+test('отказ источника и всей палитры виден в журнале: группа и причина, без запроса и текста ошибки', async () => {
+  const lines: unknown[][] = [];
+  setLogSinkForTests((...line) => lines.push(line));
+  try {
+    mock.people.mockRejectedValueOnce(new Error('client@example.uz'));
+    const groups = await groupsOf(await send());
+    expect(groups.find(group => group.kind === 'people')).toMatchObject({ unavailable: true });
+    mock.limit.mockRejectedValueOnce(new TypeError('client@example.uz'));
+    expect((await send()).status).toBe(503);
+  } finally {
+    setLogSinkForTests(null);
+  }
+  expect(lines).toEqual([
+    ['warn', 'palette.source_failed', { kind: 'people', reason: 'error' }],
+    ['error', 'palette.failed', { error: 'TypeError' }],
+  ]);
 });

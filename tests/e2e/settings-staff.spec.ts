@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { withOwnAddress } from './helpers/client';
 import { mailLink } from './helpers/mail';
 import { acceptAndEnroll, createStaffInvitation, dropSession, signInStaff, staffAccount } from './helpers/staff';
 
@@ -41,6 +42,7 @@ test('заблокированный сотрудник на следующем 
   const email = uniqueEmail('e2e-block');
   const victimContext = await browser.newContext();
   const victim = await victimContext.newPage();
+  await withOwnAddress(victim);
   await acceptAndEnroll(victim, { token: createStaffInvitation({ email, name: 'Блокируемый', role: 'agent_l1' }), email, password: 'e2e-block-password-1' });
 
   await signInStaff(page, staffAccount('admin'));
@@ -60,7 +62,9 @@ test('заблокированный сотрудник на следующем 
 test('смена роли сотрудника только через подтверждение, признак руководителя сохраняется сразу (аудит 06.12.2026, Н1)', async ({ page, browser }) => {
   const email = uniqueEmail('e2e-role');
   const context = await browser.newContext();
-  await acceptAndEnroll(await context.newPage(), { token: createStaffInvitation({ email, name: 'Меняемый', role: 'agent_l1' }), email, password: 'e2e-role-password-1' });
+  const own = await context.newPage();
+  await withOwnAddress(own);
+  await acceptAndEnroll(own, { token: createStaffInvitation({ email, name: 'Меняемый', role: 'agent_l1' }), email, password: 'e2e-role-password-1' });
   await context.close();
   const row = () => page.getByRole('row', { name: new RegExp(email.replace(/[.]/g, '\\.')) });
 
@@ -104,6 +108,7 @@ test('HDW1 Ж: сотрудник ставит "Не назначать мне �
   const email = uniqueEmail('e2e-away');
   const context = await browser.newContext();
   const own = await context.newPage();
+  await withOwnAddress(own);
   await acceptAndEnroll(own, { token: createStaffInvitation({ email, name: 'Отпускник', role: 'agent_l1' }), email, password: 'e2e-away-password-1' });
   // Через три дня по поясу портала: дата для поля type=date и для текста.
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date(Date.now() + 3 * 86_400_000));

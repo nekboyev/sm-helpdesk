@@ -201,12 +201,14 @@ services:
   tei: &tei
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.0@sha256:f0a4bb206b9d4877746b5b9f638e138fe683eeb9787c14d541a12c993b562d86
     restart: unless-stopped
-    command: ['--model-id', 'BAAI/bge-m3', '--port', '80']
+    # Предел пачки: со штатными 16384 токенами прогрев модели не помещается и в 7,5 ГБ, служба падает по кругу. Текст
+    # длиннее 2048 токенов (около 6 тысяч знаков) TEI обрезает сам. Замер: docs/decisions/0655-go1-first-install.md.
+    command: ['--model-id', 'BAAI/bge-m3', '--port', '80', '--max-batch-tokens', '2048']
     environment:
       # Без выхода в сеть модель берётся только из кеша на томе.
       HF_HUB_OFFLINE: '1'
       HUGGINGFACE_HUB_CACHE: /data
-    # Веса BGE-M3 около 2,3 ГБ в памяти: предел с запасом на запросы.
+    # Под нагрузкой измерено до 2,1 ГБ: предел с запасом.
     mem_limit: ${TEI_MEM_LIMIT:-3g}
     # Два ядра из восьми: пачка векторов при переиндексации не отнимает процессор у портала и базы (план AU2, И4-1).
     cpus: ${TEI_CPUS:-2}
@@ -216,6 +218,13 @@ services:
     security_opt: ['no-new-privileges:true']
     networks: ['embed']
     volumes: ['tei_models:/data']
+    # В образе нет curl и wget: проверка готовности через /dev/tcp оболочки bash. Прогрев занимает 20-30 секунд.
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/80 && printf "GET /health HTTP/1.0\r\n\r\n" >&3 && read -r line <&3 && [[ $$line == *" 200 "* ]]']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
 
   # Однократное скачивание весов BGE-M3 в том tei_models (решение 0053): тот же образ с выходом в интернет. Запуск:
   # hubc --profile tools run --rm tei-download; после строки "Ready" в журнале остановить (Ctrl+C). Дальше служба tei
@@ -278,6 +287,9 @@ services:
     read_only: true
     tmpfs: ['/tmp']
     cap_drop: ['ALL']
+    # Файл ключа принадлежит deploy с правами 600: без DAC_OVERRIDE root в контейнере его не прочитает. DAC_READ_SEARCH
+    # не подходит: с ним профиль seccomp Docker разрешает open_by_handle_at, то есть чтение файлов сервера.
+    cap_add: ['DAC_OVERRIDE']
     security_opt: ['no-new-privileges:true']
     networks: ['search']
     volumes: ['typesense_data:/data']

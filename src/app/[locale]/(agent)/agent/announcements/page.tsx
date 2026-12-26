@@ -4,7 +4,7 @@ import { listQuery } from '@/lib/list-search';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
 import { LOCALES } from '@/i18n/locales';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 import { HDP_ERROR_CODES, isAnnouncer } from '@/modules/hdp/api';
 import { listStaffAnnouncements } from '@/modules/hdp/api/announcements';
 import { listActiveModules } from '@/modules/hdr/api';
@@ -37,7 +37,6 @@ export const generateMetadata = localizedTitle('agent.announcements.title');
 
 const DONE = ['saved', 'ended', 'translation', 'translating'];
 const STATE_TONE: Record<string, StatusTone> = { scheduled: 'blue', active: 'green', ended: 'gray' };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function AgentAnnouncementsPage({ searchParams }: { searchParams: Promise<{ status?: string; kinds?: string; scope?: string; after?: string }> }) {
   const find = listQuery(await searchParams);
@@ -62,8 +61,7 @@ export default async function AgentAnnouncementsPage({ searchParams }: { searchP
   const kept = { findings: tp('form.findings'), reauth: tp('form.reauth'), reauthHref: `/${locale}/staff/login?reauth=1&next=${encodeURIComponent(`/${locale}/agent/announcements`)}` };
   // Два отбора (план HDP1, Г, М2): действующие и запланированные по умолчанию, закончившиеся страницами по 50.
   const scope = firstParam(search.scope) === 'ended' ? 'ended' : 'current';
-  const rawAfter = firstParam(search.after) ?? '';
-  const after = UUID.test(rawAfter) ? rawAfter : undefined;
+  const after = uuidParam(search.after);
   const { items: list, next } = await listStaffAnnouncements(staff, { q:find, scope, ...(after ? { after } : {}) });
   const scopeHref = (value: 'current' | 'ended', cursor?: string) => {
     const params = new URLSearchParams();

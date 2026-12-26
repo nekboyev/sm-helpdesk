@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { signInAsCustom, uniqueSub } from './helpers/client';
+import { signInAsCustom, uniqueSub, withOwnAddress } from './helpers/client';
 import { lastBotMessage, sendTelegramUpdate, sentTo, uniqueTelegramId } from './helpers/telegram';
 
 // Привязка Telegram и запасной вход из бота (сценарий 21 раздела 15.3; ложный Telegram на порту 3192).
@@ -38,6 +38,7 @@ test('клиент привязывает Telegram в настройках и в
   expect(link).toMatch(/^http:\/\/localhost:3100\/ru\/login\/tg\?token=/);
   const freshContext = await browser.newContext();
   const fresh = await freshContext.newPage();
+  await withOwnAddress(fresh);
   // Telegram сам открывает ссылку для предпросмотра: ссылка от этого не сгорает.
   expect((await fresh.request.get(link)).status()).toBe(200);
   await fresh.goto(link);

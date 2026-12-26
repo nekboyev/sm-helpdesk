@@ -6,6 +6,8 @@ After=docker.service
 
 [Service]
 Type=oneshot
+Environment=HUB_DIR=/opt/smartup-hub
+Environment=WAL_DIR=/opt/smartup-hub/wal-archive
 ExecStart=/bin/bash -c 'set -a; . /opt/smartup-hub/backup.env; set +a; exec /opt/smartup-hub/wal-ship.sh'
 StandardOutput=append:/var/log/hub-wal.log
 StandardError=append:/var/log/hub-wal.log

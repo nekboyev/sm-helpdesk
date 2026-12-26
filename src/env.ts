@@ -57,7 +57,8 @@ const databaseUrl = (role: 'hub_app' | 'hub_auth') =>
       return z.NEVER;
     };
     if (!url || (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:'))
-      return fail('ожидается адрес PostgreSQL вида postgres://пользователь:пароль@узел:порт/база');
+      // Без образца "пользователь:пароль@узел": журнал вырезал бы такую строку целиком вместе с именем переменной.
+      return fail('ожидается адрес PostgreSQL вида postgres://узел:порт/база, перед узлом имя пользователя и пароль');
     let user: string;
     try {
       user = decodeURIComponent(url.username);

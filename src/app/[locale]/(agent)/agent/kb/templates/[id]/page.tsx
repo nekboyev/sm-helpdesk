@@ -1,6 +1,7 @@
 import { localizedTitle } from '@/i18n/page-metadata';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { uuidParam } from '@/lib/search-params';
 import { KB_LEVEL_MAX, TEMPLATE_NAME_MAX, TEMPLATE_POSITION_MAX } from '@/modules/hdk/api/constants';
 import { myLevels } from '@/modules/hdk/api/spaces';
 import { templateDetail } from '@/modules/hdk/api/templates';
@@ -50,14 +51,13 @@ const TOOLBAR_KEYS = [
   'undo',
   'redo',
 ] as const satisfies readonly (keyof SolutionEditorLabels)[];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ERRORS = new Set(['forbidden', 'invalid_input', 'not_found', 'conflict']);
 
 export default async function KbTemplatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string }> }) {
   const staff = await requireStaffActor();
-  const { id } = await params;
-  if (!UUID.test(id)) notFound();
-  const template = await templateDetail(staff, { templateId: id });
+  const templateId = uuidParam((await params).id);
+  if (!templateId) notFound();
+  const template = await templateDetail(staff, { templateId });
   if (!template) notFound();
   const manager = Object.values(await myLevels(staff)).some((level) => level >= KB_LEVEL_MAX);
   const t = await getTranslations('agent');

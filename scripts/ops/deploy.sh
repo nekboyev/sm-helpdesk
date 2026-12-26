@@ -343,7 +343,7 @@ cmd_rollback_to() {
 }
 
 cmd_first_install() {
-  local tag="${1:-}" id="${2:-}" mode="$3" version
+  local tag="${1:-}" id="${2:-}" mode="$3" version export_image
   [[ "$tag" =~ $TAG_RE ]] || fail "Тег выпуска должен быть вида v1.2.3: '$tag'"
   [[ "$id" =~ $ID_RE ]] || fail "Нужен идентификатор образа вида sha256:..., не метка: '$id'"
   lock
@@ -359,6 +359,11 @@ cmd_first_install() {
   done
   if [ "$mode" = preflight ]; then
     HUB_IMAGE="$id" compose --profile bootstrap config --quiet || fail "Не готово окружение bootstrap"
+    # Образ PDF собирается отдельно и в комплект не входит, а служба export стоит в обычном составе: без образа
+    # первый up -d остановился бы на полпути.
+    export_image=$(HUB_IMAGE="$id" compose config --images export) || fail "Не определён образ службы export"
+    docker image inspect "$export_image" > /dev/null 2>&1 ||
+      fail "Нет образа PDF $export_image: соберите его из $HUB_SRC/docker/kb-export по launch.md, раздел 9"
     echo "Первоначальная конфигурация $tag проверена"
     return 0
   fi

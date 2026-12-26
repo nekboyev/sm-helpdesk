@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signInAs } from './helpers/client';
+import { signInAs, withOwnAddress } from './helpers/client';
 import { acceptAndEnroll, createStaffInvitation, type E2eStaff, signInStaff } from './helpers/staff';
 
 // Исправления по чек-листу ASVS 5.0.0 уровня 2 (план подготовки M9, задача 1; docs/security/asvs.md).
@@ -17,6 +17,7 @@ test('сотрудник меняет пароль на странице учё�
   const token = createStaffInvitation({ email, name: 'Шахзод', role: 'agent_l1' });
   const context = await browser.newContext();
   const page = await context.newPage();
+  await withOwnAddress(page);
   const totpSecret = await acceptAndEnroll(page, { token, email, password });
   // Вторая сессия того же сотрудника в другом браузере.
   const other = await browser.newContext();

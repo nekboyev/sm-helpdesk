@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
 import { Link } from '@/i18n/navigation';
 import { LOCALES } from '@/i18n/locales';
+import { uuidParam } from '@/lib/search-params';
 import { KB_LEVELS, REUSABLE_NAME_MAX, STAFF_AUDIENCES } from '@/modules/hdk/api/constants';
 import { blockDetail } from '@/modules/hdk/api/reusable';
 import { blockReviewersFor, blockReviewOf } from '@/modules/hdk/api/reusable-reviews';
@@ -62,15 +63,14 @@ const TOOLBAR_KEYS = [
   'undo',
   'redo',
 ] as const satisfies readonly (keyof SolutionEditorLabels)[];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ERRORS = new Set(['forbidden', 'invalid_input', 'not_found', 'conflict']);
 const DONE = new Set(['created', 'saved', 'published', 'archived', 'review_requested', 'review_approved', 'review_returned']);
 
 export default async function KbBlockPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; error?: string }> }) {
   const staff = await requireStaffActor();
-  const { id } = await params;
-  if (!UUID.test(id)) notFound();
-  const block = await blockDetail(staff, { blockId: id });
+  const blockId = uuidParam((await params).id);
+  if (!blockId) notFound();
+  const block = await blockDetail(staff, { blockId });
   if (!block) notFound();
   const t = await getTranslations('agent');
   const r = await getTranslations('agent.kb.reusable');

@@ -10,7 +10,7 @@ import { type PendingComment, pendingComments } from '@/modules/hdi/api/comments
 import { type StaffIdeaListRow, staffIdeaList } from '@/modules/hdi/api/staff';
 import { listActiveModules } from '@/modules/hdr/api';
 import { requireStaffActor } from '@/modules/hdu/api';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 
 import { Table, TableFrame, Td, Th, THead, Tr } from '@/ui/components/DataTable';
 import { listFooter, wholeListFooter } from '@/ui/components/list-footer';
@@ -34,9 +34,7 @@ export const generateMetadata = localizedTitle('agent.ideas.title');
 // HDI1, часть Е: "Дальше" есть у всех трёх вкладок, на модерации колонка "Ждёт" (рабочие дни, от двух с меткой, как в
 // сводке модератору), во вкладке "Все" порядок "Новые" или "По голосам".
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Search = { tab?: string; status?: string; module?: string; org?: string; q?: string; after?: string; order?: string };
-const UUID_ONLY = /^[0-9a-f-]{36}$/i;
 
 export default async function AgentIdeasPage({ searchParams }: { searchParams: Promise<Search> }) {
   const staff = await requireStaffActor();
@@ -50,15 +48,16 @@ export default async function AgentIdeasPage({ searchParams }: { searchParams: P
   const search = await searchParams;
   const tab: IdeaTab = (IDEA_TABS as readonly string[]).includes(firstParam(search.tab) ?? '') ? (firstParam(search.tab) as IdeaTab) : 'moderation';
   const status = (IDEA_STATUSES as readonly string[]).includes(firstParam(search.status) ?? '') ? (firstParam(search.status) as IdeaStatus) : undefined;
-  const moduleId = UUID.test(firstParam(search.module) ?? '') ? firstParam(search.module) : undefined;
+  const moduleId = uuidParam(search.module);
   const org = (firstParam(search.org) ?? '').trim().slice(0, BOARD_QUERY_MAX);
   const q = (firstParam(search.q) ?? '').trim().slice(0, BOARD_QUERY_MAX);
-  const rawAfter = firstParam(search.after) ?? '';
-  const after = Number(rawAfter);
-  const hasAfter = tab === 'comments' ? UUID_ONLY.test(rawAfter) : Number.isSafeInteger(after) && after > 0;
+  // Ключ листания: у комментариев идентификатор, у идей номер.
+  const commentAfter = tab === 'comments' ? uuidParam(search.after) : undefined;
+  const after = Number(firstParam(search.after) ?? '');
+  const hasAfter = tab === 'comments' ? Boolean(commentAfter) : Number.isSafeInteger(after) && after > 0;
   const order: StaffOrder = (STAFF_ORDERS as readonly string[]).includes(firstParam(search.order) ?? '') ? (firstParam(search.order) as StaffOrder) : 'new';
   let page: { items: StaffIdeaListRow[]; next: number | null } = { items: [], next: null };
-  const comments: { items: PendingComment[]; next: string | null } = tab === 'comments' ? await pendingComments(staff, hasAfter ? { after: rawAfter } : {}) : { items: [], next: null };
+  const comments: { items: PendingComment[]; next: string | null } = tab === 'comments' ? await pendingComments(staff, commentAfter ? { after: commentAfter } : {}) : { items: [], next: null };
   try {
     if (tab !== 'comments')
       page = await staffIdeaList(

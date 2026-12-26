@@ -26,9 +26,10 @@ export type QueueTarget = { queue?: QueueKey; sort?: QueueSort; q?: string; tag?
 export const defaultQueueSort = (queue: QueueKey): QueueSort => (queue === 'all' ? 'updated' : 'sla');
 
 const AFTER = /^(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z|-)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const TAG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Идентификаторы не мягче z.uuid() из input.ts: иначе чтение очереди отказывает на разборе и страница не открывается.
+const TAG = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ORG = TAG;
-const ASSIGNEE = /^(?:me|none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const ASSIGNEE = /^(?:me|none|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/;
 
 type QueueSearch = Partial<Record<'queue' | 'sort' | 'q' | 'tag' | 'page' | 'after' | 'view' | (typeof QUEUE_FILTERS)[number], unknown>>;
 type QueuePagination = Pick<QueueTarget, 'after' | 'page'>;

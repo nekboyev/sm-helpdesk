@@ -1,6 +1,34 @@
 # Caddy по разделу 13.4 ТЗ. Перед ним Cloudflare (Full strict).
 # Content-Security-Policy ставит само приложение (src/proxy.ts): в нём одноразовый код запроса.
 
+# Фильтр журналов: строка запроса вырезается целиком (в ней бывают одноразовые token, code и state, текст клиента из
+# ?q=, телефоны из поиска, адреса с токеном внутри ?next=), ключ вебхука каналов и телефонии вырезается из пути (план
+# AU2, И4-5). Всё одним выражением: у поля один фильтр, фильтра multiple в Caddy 2.11 нет. Заголовки с секретом вебхука
+# Telegram и подписью вебхука почты удаляются. Referer, Location и X-Action-Redirect (переадресация действия формы
+# Next.js) тоже: в них бывает адрес страницы с ?token=.
+# Cookie и Authorization Caddy вырезает сам.
+(safe_log) {
+	format filter {
+		wrap json
+		fields {
+			request>uri regexp (/api/webhooks/(?:telephony|channels)/)[^/?]+|(\?).* ${1}${2}REDACTED
+			request>headers>X-Telegram-Bot-Api-Secret-Token delete
+			request>headers>Svix-Signature delete
+			request>headers>Referer delete
+			resp_headers>Location delete
+			resp_headers>X-Action-Redirect delete
+		}
+	}
+}
+
+{
+	# Ошибки прокси (портал перезапускается, не ответил) Caddy пишет в общий журнал, а не в журнал доступа: без этого
+	# фильтра адреса с токенами попадали бы туда целиком при каждой выкладке.
+	log default {
+		import safe_log
+	}
+}
+
 {$HUB_DOMAIN} {
 	# Отвечаем только доверенным адресам (план W0, задача 6; аудит 23.11.2026, находка S3): по умолчанию это адреса
 	# Cloudflare из compose.prod.yaml. Запрос в обход Cloudflare получает 403, поэтому заголовку CF-Connecting-IP
@@ -15,24 +43,10 @@
 	@kb_export_internal path /api/internal/kb-export /api/internal/kb-export/*
 	respond @kb_export_internal 404
 
-	# Журнал доступа строками JSON (ТЗ 13.8): время ответа каждого запроса. Секреты и адреса с токенами в журнал
-	# не пишутся: одноразовые значения и ключи вебхуков из адреса запроса вырезаются, заголовки с секретом вебхука Telegram и подписью
-	# вебхука почты удаляются, Referer и Location удаляются целиком (в них бывает адрес страницы с ?token=).
-	# Cookie и Authorization Caddy вырезает сам.
+	# Журнал доступа строками JSON (ТЗ 13.8): время ответа каждого запроса.
 	log {
 		output stdout
-		format filter {
-			wrap json
-			fields {
-				# Одним выражением (у поля один фильтр, фильтра multiple в Caddy 2.11 нет): ключ вебхука каналов и телефонии в
-				# пути (план AU2, И4-5; аудит 16.12.2026, S3) и одноразовые token, code, state в строке запроса.
-				request>uri regexp (/api/webhooks/(?:telephony|channels)/)[^/?]+|([?&](?:token|code|state)=)[^&#]* ${1}${2}REDACTED
-				request>headers>X-Telegram-Bot-Api-Secret-Token delete
-				request>headers>Svix-Signature delete
-				request>headers>Referer delete
-				resp_headers>Location delete
-			}
-		}
+		import safe_log
 	}
 
 	# Поток событий рабочего места (веха C0, ТЗ 19.9, 19.15): без сжатия, иначе ответ копится и событие не доходит до
@@ -57,8 +71,10 @@
 		max_size 2MB
 	}
 
+	# Отдельной строкой: блок ниже из-за "-Server" и "?" откладывается до ответа портала, и собственные ответы Caddy об
+	# ошибке (502, 503, 413) уходили без HSTS (ASVS 5.0.0, требование 3.4.1).
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		# "?": только если портал не задал свой. Страницы виджета отвечают no-referrer (план M6), его Caddy не трогает.
 		?Referrer-Policy "strict-origin-when-cross-origin"

@@ -7,7 +7,7 @@ import { localizedTitle } from '@/i18n/page-metadata';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 import { agentToolCalls, readAgentToken } from '@/modules/hda/api/agent-admin';
 import { requireStaffActor } from '@/modules/hdu/api';
 import { Alert } from '@/ui/components/alert';
@@ -34,7 +34,6 @@ export const generateMetadata = localizedTitle('agent.settings.agents.title');
 
 const DONE = new Set(['saved', 'revoked', 'eventParentSet', 'eventParentCleared']);
 const ERRORS = new Set(['forbidden', 'stale_session', 'invalid_input', 'not_found']);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STATUS_TONES = { ok: 'green', refused: 'danger', invalid: 'orange', rate_limited: 'orange', error: 'danger' } as const;
 
 export default async function AgentTokenPage({ params, searchParams }: PageProps<'/[locale]/agent/settings/agents/[id]'>) {
@@ -45,8 +44,7 @@ export default async function AgentTokenPage({ params, searchParams }: PageProps
   const query = await searchParams;
   const done = firstParam(query.done);
   const error = firstParam(query.error);
-  const cursorParam = firstParam(query.cursor);
-  const cursor = cursorParam && UUID.test(cursorParam) ? cursorParam : null;
+  const cursor = uuidParam(query.cursor) ?? null;
   const t = await getTranslations('agent');
   const a = await getTranslations('agent.settings.agents');
   const c = await getTranslations('common');

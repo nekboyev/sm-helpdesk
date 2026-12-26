@@ -4,41 +4,108 @@
 
 Копии делает `scripts/ops/backup.sh` (на сервере `/opt/smartup-hub/backup.sh`): `pg_dump` шифруется открытым ключом `age` до записи на диск и выгружается в отдельный бакет. Закрытый ключ хранится только в менеджере паролей владельца, на сервере его нет.
 
-Ниже `hubc` означает `docker compose -f /opt/smartup-hub/compose.prod.yaml`.
+Команды этой памятки выполняются от root: `sudo -i`. Портал восстановления управляется функцией `hubr` из раздела "Каталог и оболочка". Функция `hubc` из памятки запуска здесь не используется для восстановления: она работает с действующим порталом, и `pg_restore --clean` стёр бы его базу. Там, где нужна именно она, это сказано явно.
 
 ## Что понадобится
 
-- Файл копии `hub-<дата>.dump.age` из бакета копий.
+- Файл копии `hub-<дата>.dump.age` из бакета копий и ключ `rclone` к этому бакету ([launch.md, раздел 12](launch.md#12-резервные-копии-и-наблюдение)).
 - Закрытый ключ `age` (файл `key.txt`) из менеджера паролей.
-- Секреты портала: `.env`, `.env.migrate`, `secrets/pg_superuser` из зашифрованного архива в менеджере паролей. Файл `.env.bootstrap` на сервере не хранится: он собирается заново по шагу 8 памятки запуска из тех же паролей.
-- Образ портала той версии, которая работала в момент копии, или новее.
+- Файлы портала из зашифрованного архива `hub-secrets-<дата>.tar.age` в менеджере паролей: `.env`, `.env.worker` (если есть), `.env.migrate`, `backup.env`, `deploy.env`, `secrets/pg_superuser` и `secrets/typesense_api_key` (с Typesense). На том же сервере они уже лежат в `/opt/smartup-hub`. Файл `.env.bootstrap` не хранится: он собирается ниже из тех же паролей.
+- Образ портала той версии, которая работала в момент копии, или новее. На новом сервере нужны комплект выпуска `bundles/<тег>/` и эталон `trusted/<тег>.manifest`.
+- На том же сервере: место на диске ещё под одну базу и до 3 ГБ памяти под вторую службу PostgreSQL. Предел меняют `PG_MEM_LIMIT` и `PG_SHARED_BUFFERS` в копии `.env`.
+
+## Каталог и оболочка
+
+База восстанавливается в отдельном проекте Docker Compose со своим каталогом и своими томами. Действующий портал при этом не меняется.
+
+1. Задать каталог, функцию и образ. Команды памятки вставлять по одной: `hubr exec` и `hubr run` читают ввод терминала. В новой оболочке выполнить этот блок заново.
+
+   ```bash
+   R=/opt/smartup-hub-restore   # рядом с действующим порталом: учения или возврат базы на том же сервере
+   # R=/opt/smartup-hub         # только новый сервер взамен утраченного, портал на нём ещё не запускался
+   hubr() { docker compose -p "$(basename "$R")" -f "$R/compose.prod.yaml" "$@"; }
+   export HUB_IMAGE=$(awk 'NR == 1 { print $2 }' /opt/smartup-hub/releases/current)
+   # новый сервер: export HUB_IMAGE=$(awk 'NR == 1 { print $5 }' /opt/smartup-hub/trusted/v1.2.3.manifest)
+   ```
+
+   Образ должен быть той же версии, что в момент копии, или новее. Идентификаторы прежних выпусков записаны в `/opt/smartup-hub/releases/history.log`.
+
+2. Подготовить каталог.
+
+   На том же сервере или на staging рядом с работающим порталом:
+
+   ```bash
+   install -d -m 700 "$R" "$R/secrets"
+   install -d -o 999 -g 999 -m 700 "$R/wal-archive"
+   cp -a /opt/smartup-hub/{compose.prod.yaml,Caddyfile,docker,.env,.env.migrate} "$R/"
+   cp -a /opt/smartup-hub/secrets/pg_superuser "$R/secrets/"
+   sed -i '/^PG_ARCHIVE_MODE=/d' "$R/.env"
+   ```
+
+   В копии `.env` рабочие ключи почты, Telegram и хранилища. Пока они не заменены проверочными, `web` и `worker` в этом каталоге не запускать.
+
+   На новом сервере выполнить разделы 1, 13 (клон, комплект, эталон) и 7 [памятки запуска](launch.md), настроить `rclone` для root (раздел 12) и распаковать архив секретов. Ключ принести по шагу 3 раздела "Порядок":
+
+   ```bash
+   age -d -i /dev/shm/key.txt hub-secrets-<дата>.tar.age | tar -x -C /opt/smartup-hub
+   sed -i '/^PG_ARCHIVE_MODE=/d' /opt/smartup-hub/.env
+   ```
+
+   Новая база начинает нумерацию сегментов заново и записала бы их поверх прежнего архива. Поэтому в `/opt/smartup-hub/backup.env` задать новый префикс, например `BACKUP_REMOTE=r2-backups:hub-backups/restore-<дата>`, и повторить для него правила хранения бакета. Затем `bash /opt/smartup-hub/src/scripts/ops/provision.sh apply`: сценарий вернёт владельца и права файлов. Непрерывный архив включается заново после команды `record`, до открытия доступа, по разделу 12 памятки запуска.
+
+3. Собрать `.env.bootstrap` из паролей, которые уже есть в файлах портала. На экран они не выводятся:
+
+   ```bash
+   bootstrap_env() {
+     local pw='s#^[A-Z_]+=postgres://[^:]+:([^@]+)@.*#\1#p'
+     (umask 077; printf 'DATABASE_URL_SUPERUSER=postgres://postgres:%s@postgres:5432/postgres\nHUB_OWNER_PASSWORD=%s\nHUB_APP_PASSWORD=%s\nHUB_AUTH_PASSWORD=%s\n' \
+       "$(cat "$1/secrets/pg_superuser")" \
+       "$(grep '^DATABASE_URL_OWNER=' "$1/.env.migrate" | sed -nE "$pw")" \
+       "$(grep '^DATABASE_URL_APP=' "$1/.env" | sed -nE "$pw")" \
+       "$(grep '^DATABASE_URL_AUTH=' "$1/.env" | sed -nE "$pw")" > "$1/.env.bootstrap")
+   }
+   bootstrap_env "$R"
+   ```
+
+4. Убедиться, что проект пуст. Обе команды не печатают ничего:
+
+   ```bash
+   docker ps -a --filter "label=com.docker.compose.project=$(basename "$R")" --format '{{.Names}}'
+   docker volume ls -q --filter "label=com.docker.compose.project=$(basename "$R")"
+   ```
+
+   Если названы `web`, `worker` или `caddy`, остановиться: это действующий портал, значение `R` неверно. Если остались контейнер и том прошлых учений, убрать их по шагу 10 раздела "Порядок" и повторить шаги 2-4 этого раздела: шаг 10 удаляет и каталог.
 
 ## Порядок
 
-1. Закрыть входящий трафик и исходящие интеграции, остановить расписания. На заменяемом сервере выполнить `hubc --profile replica stop caddy web web2 worker` и проверить отсутствие внешних исполнителей. Не затрагивать действующий сервер при учебном восстановлении. Подготовить отдельную среду по [инструкции запуска](launch.md) с пустым томом БД и изолированными ключами. Прежние данные сохранить. До первого старта PostgreSQL выделить для новой истории отдельные каталог проекта, ./wal-archive, WAL_DIR и префикс BACKUP_REMOTE. Сверить пути монтирования, владельца и свободное место. Не смешивать прежние и новые сегменты. На учениях не подключать боевые службы, бакеты для записи или адресатов.
-2. Запустить пустую базу и создать роли:
+1. Закрыть входящий трафик и исходящие интеграции, остановить расписания. На заменяемом сервере выполнить в оболочке `deploy` команду `hubc --profile replica stop caddy web web2 worker` и проверить отсутствие внешних исполнителей. Не затрагивать действующий сервер при учебном восстановлении. Подготовить отдельную среду по разделу "Каталог и оболочка" с пустым томом БД. Прежние данные сохранить. Сверить пути монтирования, владельца и свободное место. Не смешивать прежние и новые сегменты журнала базы. На учениях не подключать боевые службы, бакеты для записи или адресатов.
+2. Запустить пустую базу и создать роли. Цикл ждёт, пока база закончит первую настройку каталога данных:
 
    ```bash
-   hubc up -d --wait postgres
-   hubc --profile bootstrap run --rm --no-deps bootstrap
+   hubr up -d --wait postgres
+   until hubr exec -T postgres pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done
+   hubr --profile bootstrap run --rm --no-deps bootstrap && shred -u "$R/.env.bootstrap"
    ```
 
-3. Скачать копию и закрытый ключ на сервер. Ключ положить во временный каталог в памяти, чтобы он не остался на диске:
+3. Скачать копию и принести закрытый ключ на сервер. Ключ положить в каталог в памяти, чтобы он не остался на диске:
 
    ```bash
-   rclone copy r2-backups:hub-backups/hub-<дата>.dump.age /var/backups/smartup-hub/
-   install -m 600 /dev/null /dev/shm/key.txt   # затем вставить содержимое ключа
+   rclone lsf --files-only r2-backups:hub-backups | sort | tail -3   # последние копии
+   F=hub-<дата>.dump.age
+   rclone copy "r2-backups:hub-backups/$F" /var/backups/smartup-hub/
+   install -m 600 /dev/null /dev/shm/key.txt
+   cat > /dev/shm/key.txt   # вставить содержимое key.txt, затем Enter и Ctrl+D
    ```
 
-4. Расшифровать и восстановить одним потоком, без открытого файла на диске:
+4. Ещё раз выполнить `docker ps -a` из шага 4 раздела "Каталог и оболочка": назван только контейнер `postgres` этого проекта. Если видны `web`, `worker` или `caddy`, остановиться. Затем расшифровать и восстановить одним потоком, без открытого файла на диске:
 
    ```bash
    set -o pipefail
-   age -d -i /dev/shm/key.txt /var/backups/smartup-hub/hub-<дата>.dump.age \
-     | hubc exec -T postgres pg_restore -U postgres -d hub --clean --if-exists --exit-on-error --transaction-size=200
+   age -d -i /dev/shm/key.txt "/var/backups/smartup-hub/$F" \
+     | hubr exec -T postgres pg_restore -U postgres -d hub --clean --if-exists --exit-on-error --transaction-size=200; echo "код $?"
    ```
 
-   Команда фиксирует до 200 объектов за транзакцию. При ошибке предыдущие группы уже могут быть записаны. Исправьте причину и повторите восстановление на чистой базе до запуска портала. [Параметры pg_restore в PostgreSQL 18](https://www.postgresql.org/docs/18/app-pgrestore.html)
+   Успех: `код 0`. Команда фиксирует до 200 объектов за транзакцию. При ошибке предыдущие группы уже могут быть записаны. Исправьте причину и повторите восстановление на чистой базе до запуска портала. [Параметры pg_restore в PostgreSQL 18](https://www.postgresql.org/docs/18/app-pgrestore.html)
 
 5. Удалить ключ с сервера: `shred -u /dev/shm/key.txt`.
 6. Применить миграции, если образ новее копии, перед запуском служб.
@@ -46,26 +113,41 @@
    Новым образам SRCH1 нужны `title_mask`, `title_trigrams` и функция `app.hdk_trgm_mask` из [0600](../../drizzle/0600_srch1_title_mask.sql) даже при выключенном расширенном индексе. Если копия на 0599 или старше, сначала подтвердить запас времени и места на перезапись по [инструкции запуска](launch.md). При неудаче миграции не запускать новую пару web и worker. Вернуть совместимые образы и проверить поиск через PostgreSQL. После успешной миграции выполнить `ANALYZE hdk_search_documents` и [сверку](../plans/SRCH1-recovery.md) до открытия доступа.
 
    ```bash
-   hubc --profile tools run --rm --no-deps migrate
+   hubr --profile tools run --rm --no-deps migrate
    ```
 
 7. В изоляции до запуска служб проверить политики, владельцев и полноту восстановленных данных.
-   - политики на месте: `hubc exec -T postgres psql -U postgres -d hub -Atc "select count(*) from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not (relrowsecurity and relforcerowsecurity)"` возвращает 0;
-   - функции пересчёта счётчиков идей принадлежат роли `hub_hdi_counter` (решение 0065; без неё голос за идею не пересчитывается): `hubc exec -T postgres psql -U postgres -d hub -Atc "select p.proname, pg_get_userbyid(p.proowner) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname like 'hdi\_%' and p.prosecdef order by 1"` называет у каждой функции `hub_hdi_counter`. Если роль другая или функций нет, восстановление шло без `bootstrap` (шаг 2): выполнить его и восстановить заново;
+   - политики на месте: `hubr exec -T postgres psql -U postgres -d hub -Atc "select count(*) from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not (relrowsecurity and relforcerowsecurity)"` возвращает 0;
+   - функции пересчёта счётчиков идей принадлежат роли `hub_hdi_counter` (решение 0065; без неё голос за идею не пересчитывается): `hubr exec -T postgres psql -U postgres -d hub -Atc "select p.proname, pg_get_userbyid(p.proowner) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname like 'hdi\_%' and p.prosecdef order by 1"` называет у каждой функции `hub_hdi_counter`. Если роль другая или функций нет, восстановление шло без `bootstrap` (шаг 2): выполнить его и восстановить заново;
 
    Получить опись из восстановленной БД в новом приватном каталоге. Одноразовая команда не запускает веб-сервер и зависимости.
 
    ```bash
-   umask 077
-   hubc run --rm -T --no-deps web node hub.mjs ops:attachment-inventory > restored.json
+   install -d -m 700 /root/restore-check
+   (umask 077; hubr run --rm -T --no-deps web node hub.mjs ops:attachment-inventory > /root/restore-check/restored.json)
    ```
 
    При ошибке остановиться. Выполнить [сверку и закрытый возврат вложений](attachment-backup.md#4-подтверждение-и-возврат), включая текущие права, удаления, карантин и запреты после даты копии. Проверить содержимое очередей, исключить повторные отправки и применение отозванных прав. Восстановленные настройки, доступ к файлам и индексы проверить до открытия доступа. Если состав не совпал, выбрать другую подтверждённую точку или устранить причину в изоляции. Старую базу из ночной копии нельзя произвольно совместить с последней описью.
 
-   После подтверждения DBA и владельца данных настроить новую базовую копию, проверить доставку и обратное чтение полного сегмента новой истории. Только затем запустить проверенные службы по [памятке запуска](launch.md) с закрытым внешним входом и заблокированными внешними отправками. До сверки поискового индекса использовать PostgreSQL. На учениях сохранять изоляцию до конца.
-8. Если включён поиск на Typesense (`SEARCH_PROVIDER=typesense`, план W6): индекс производный и строится заново из восстановленной базы, снимков Typesense нет. `hubc exec worker node hub.mjs search:reindex`, затем `hubc exec worker node hub.mjs search:status` показывает число документов каждой коллекции и пустую очередь. Пока индекс не построен, поиск отдаёт только то, что уже есть в Typesense: чего нет в индексе, не находится. Чтобы на это время искать прежним путём, задать `SEARCH_PROVIDER=postgres` в `.env` и перезапустить `web`, после переиндексации вернуть `typesense`. Для SRCH1 перед восстановлением задать `SEARCH_EXTENDED_INDEX=off`. Включать `on` после проверки миграций 0595-0600 (0600 обязательна также для PostgreSQL), обновления всех коллекций, в том числе `tickets` с `org_visibility`, сверки очереди и проверки нового индекса по [памятке запуска](launch.md). Перед возвратом на старую коллекцию отключить чтение расширенных полей и проверить наличие, актуальность документов и области доступа. [Сверка](../../src/modules/hdc/search/sync.ts) удаляет неактивную версию старше суток с момента её создания. Это возможно сразу после переключения. Если прежняя версия недоступна или устарела, сохранить поиск через PostgreSQL и заново построить индекс из базы. Команда `search:status` показывает состояние очереди и объём, для проверки содержимого нужен свежий [отчёт сверки](../plans/SRCH1-pilot.md) каждой коллекции в журнале worker. Перед возвратом проверить равенство `expected` и `indexed`, нулевые `missing`, `stale`, `extra`, `drift` и отсутствие ожидающих и отброшенных записей.
-9. По внутреннему адресу проверить `/api/ready` и через 1-2 минуты `/api/ready/worker` со статусом ready, в `hubc logs worker` проверить запуск процесса. Убедиться, что сотрудник видит последнее ожидаемое обращение, а чужая организация не получает его и вложения. Для реального восстановления открывать трафик и возобновлять задания только после допуска владельца и проверки адресатов. При неполной проверке оставить доступ закрытым.
-10. Записать общую точку, потери и полное время восстановления в протокол. После учений закрыть временные доступы и убрать данные production со staging по правилам владельца.
+   Дальше путь зависит от места восстановления:
+   - учения: заменить ключи в `$R/.env` проверочными, запустить службы без Caddy командой `hubr up -d --no-deps web worker` и выполнить шаг 9 (шаг 8 только если в этом проекте запущен Typesense). Без проверочных ключей сразу шаг 10. Изоляцию сохранять до конца;
+   - тот же сервер: после подтверждения DBA и владельца данных выполнить раздел "Замена действующей базы". В шагах 8 и 9 вместо `hubr` использовать `hubc` в оболочке `deploy`;
+   - новый сервер: после подтверждения DBA и владельца данных запустить проверенные службы по [памятке запуска](launch.md#9-первый-запуск) с закрытым внешним входом и заблокированными внешними отправками и записать выпуск командой `record`. Затем включить непрерывный архив по разделу 12 памятки запуска, снять базовую копию командой `systemctl start hub-base-backup.service`, проверить доставку и обратное чтение полного сегмента новой истории. Только после этого открывать доступ. До сверки поискового индекса использовать PostgreSQL.
+8. Если включён поиск на Typesense (`SEARCH_PROVIDER=typesense`, план W6): индекс производный и строится заново из восстановленной базы, снимков Typesense нет. `hubr exec worker node hub.mjs search:reindex`, затем `hubr exec worker node hub.mjs search:status` показывает число документов каждой коллекции и пустую очередь. Пока индекс не построен, поиск отдаёт только то, что уже есть в Typesense: чего нет в индексе, не находится. Чтобы на это время искать прежним путём, задать `SEARCH_PROVIDER=postgres` в `.env` и перезапустить `web`, после переиндексации вернуть `typesense`. Для SRCH1 перед восстановлением задать `SEARCH_EXTENDED_INDEX=off`. Включать `on` после проверки миграций 0595-0600 (0600 обязательна также для PostgreSQL), обновления всех коллекций, в том числе `tickets` с `org_visibility`, сверки очереди и проверки нового индекса по [памятке запуска](launch.md). Перед возвратом на старую коллекцию отключить чтение расширенных полей и проверить наличие, актуальность документов и области доступа. [Сверка](../../src/modules/hdc/search/sync.ts) удаляет неактивную версию старше суток с момента её создания. Это возможно сразу после переключения. Если прежняя версия недоступна или устарела, сохранить поиск через PostgreSQL и заново построить индекс из базы. Команда `search:status` показывает состояние очереди и объём, для проверки содержимого нужен свежий [отчёт сверки](../plans/SRCH1-pilot.md) каждой коллекции в журнале worker. Перед возвратом проверить равенство `expected` и `indexed`, нулевые `missing`, `stale`, `extra`, `drift` и отсутствие ожидающих и отброшенных записей.
+9. По внутреннему адресу проверить `/api/ready` и через 1-2 минуты `/api/ready/worker` со статусом ready, в `hubr logs worker` проверить запуск процесса. Обе команды печатают `200`:
+
+   ```bash
+   hubr exec -T web node -e 'fetch("http://127.0.0.1:3000/api/ready").then(async (r) => console.log(r.status, await r.text()))'
+   hubr exec -T web node -e 'fetch("http://127.0.0.1:3000/api/ready/worker").then(async (r) => console.log(r.status, await r.text()))'
+   ```
+
+   Убедиться, что сотрудник видит последнее ожидаемое обращение, а чужая организация не получает его и вложения. Для реального восстановления открывать трафик и возобновлять задания только после допуска владельца и проверки адресатов. При неполной проверке оставить доступ закрытым.
+10. Записать общую точку, потери и полное время восстановления в протокол. После учений закрыть временные доступы и убрать данные production со staging по правилам владельца. Отдельный проект удалить командами с полными именами, без переменной `R`:
+
+    ```bash
+    HUB_IMAGE=$(awk 'NR == 1 { print $2 }' /opt/smartup-hub/releases/current) docker compose -p smartup-hub-restore -f /opt/smartup-hub-restore/compose.prod.yaml down -v
+    rm -rf /opt/smartup-hub-restore /root/restore-check
+    ```
 
 ## Восстановление на момент времени
 
@@ -79,36 +161,105 @@
 
 Порядок:
 
-1. Выполнить изоляцию по шагу 1 выше. При реальной аварии проверить остановку caddy, web, web2 и worker. Сохранить прежний том и цепочку. Восстанавливать в новый каталог.
-2. Скачать базовую копию и сегменты: `rclone copy r2-backups:hub-backups/base/base-<дата>.tar.age ./` и `rclone copy r2-backups:hub-backups/wal ./wal`.
-3. Создать пустой каталог данных, например `/opt/smartup-hub/pg-restore`, и принести закрытый ключ `age` на сервер на время работ.
-4. Расшифровать копию и сегменты и записать настройки восстановления:
+1. Выполнить раздел "Каталог и оболочка" и изоляцию по шагу 1 раздела "Порядок". При реальной аварии проверить остановку caddy, web, web2 и worker. Сохранить прежний том и цепочку. Восстанавливать в новый каталог.
+2. Если прежняя база отвечает, закрыть и выгрузить последний сегмент журнала, иначе в архиве не будет последних минут:
 
    ```bash
-   BACKUP_IDENTITY=./key.txt WAL_RESTORE_PATH=/var/lib/postgresql/18/docker/wal-restore \
-     /opt/smartup-hub/restore-pitr.sh ./base-<дата>.tar.age ./wal '2026-11-23 10:15:00+05' /opt/smartup-hub/pg-restore
-   sudo chown -R 999:999 /opt/smartup-hub/pg-restore && sudo chmod 700 /opt/smartup-hub/pg-restore
+   docker exec smartup-hub-postgres-1 psql -U postgres -tAXc "select pg_walfile_name(pg_switch_wal())"
+   systemctl start hub-wal-ship.service; cat /opt/smartup-hub/wal-archive/last-segment
+   ```
+
+   Обе команды называют один сегмент. Если имена разные, через минуту повторить.
+3. Скачать базовую копию и сегменты:
+
+   ```bash
+   D=/var/backups/smartup-hub/pitr
+   install -d -m 700 "$D"
+   rclone lsf --files-only r2-backups:hub-backups/base | sort | tail -5
+   B=base-<дата>.tar.age   # последняя, сделанная до нужного момента
+   rclone copy "r2-backups:hub-backups/base/$B" "$D"
+   rclone copy r2-backups:hub-backups/wal "$D/wal"
+   ```
+
+4. Принести закрытый ключ в `/dev/shm/key.txt` (две последние команды шага 3 раздела "Порядок"). Расшифровать копию и сегменты в пустой каталог, записать настройки восстановления и удалить ключ:
+
+   ```bash
+   install -d -m 700 "$R/pg-restore"
+   BACKUP_IDENTITY=/dev/shm/key.txt WAL_RESTORE_PATH=/var/lib/postgresql/18/docker/wal-restore \
+     /opt/smartup-hub/restore-pitr.sh "$D/$B" "$D/wal" '2026-11-23 10:15:00+05' "$R/pg-restore" \
+     && chown -R 999:999 "$R/pg-restore" && chmod 700 "$R/pg-restore"
+   shred -u /dev/shm/key.txt
    ```
 
    Сценарий отказывает, если каталог не пуст или момент времени записан без часового пояса.
-5. Запустить базу на восстановленном каталоге отдельным контейнером и дождаться конца восстановления:
+5. Запустить базу на восстановленном каталоге отдельным контейнером и дождаться конца восстановления. Образ базы берётся из `compose.prod.yaml`:
 
    ```bash
-   docker run -d --network none --label hlpdsk.group=hlpdsk_tmp_grp --name hub-pg-restore -v /opt/smartup-hub/pg-restore:/var/lib/postgresql/18/docker pgvector/pgvector:pg18@<digest из compose.prod.yaml>
-   docker exec hub-pg-restore psql -U postgres -tAc "select pg_is_in_recovery()"   # ждать ответа f
+   PG=$(hubr config --images postgres | grep pgvector)
+   docker run -d --network none --label hlpdsk.group=hlpdsk_tmp_grp --name hub-pg-restore -v "$R/pg-restore:/var/lib/postgresql/18/docker" "$PG"
+   docker exec hub-pg-restore psql -U postgres -tAc "select pg_is_in_recovery()"   # повторять, пока не ответит f
+   docker logs hub-pg-restore 2>&1 | grep -E 'recovery stopping|FATAL'
    ```
 
-   В журнале контейнера появится строка `recovery stopping before commit of transaction ...` с временем остановки.
-6. Проверить данные: последние обращения, число строк в основных таблицах, что записей после нужного момента нет.
-7. Подготовить отдельную пустую базу с ролями по шагам 1 и 2 раздела «Порядок». Не заменять действующий том. В защищённой среде выполнить перенос без открытого дампа на диске.
+   В журнале есть строка `recovery stopping before commit of transaction ...` с временем остановки и нет `FATAL` после неё.
+6. Проверить данные: последние обращения, что записей после нужного момента нет, число строк по таблицам:
+
+   ```bash
+   docker exec -i hub-pg-restore psql -U postgres -d hub -Atq < /opt/smartup-hub/src/docker/drill/counts.sql
+   ```
+
+7. Подготовить отдельную пустую базу с ролями по шагам 1 и 2 раздела "Порядок". Не заменять действующий том. В защищённой среде выполнить перенос без открытого дампа на диске.
 
    ```bash
    set -o pipefail
    docker exec hub-pg-restore pg_dump -U postgres -Fc hub \
-     | hubc exec -T postgres pg_restore -U postgres -d hub --clean --if-exists --exit-on-error --transaction-size=200
+     | hubr exec -T postgres pg_restore -U postgres -d hub --clean --if-exists --exit-on-error --transaction-size=200; echo "код $?"
    ```
 
-8. При ошибке остановиться, устранить причину и повторить на чистой базе. Убрать временный ключ и закрыть временный доступ в любом случае. После успеха выполнить шаги 6-10 раздела «Порядок» с проверкой прав и общей точки до запуска web, web2 и worker. После сверки убрать только ресурсы этого восстановления, сохранить исходные резервные копии и протокол.
+8. При ошибке остановиться, устранить причину и повторить на чистой базе. После успеха выполнить шаги 6-10 раздела "Порядок" с проверкой прав и общей точки до запуска web, web2 и worker. После сверки убрать только ресурсы этого восстановления: `docker rm -f -v hub-pg-restore`, затем `rm -rf "${R:?}/pg-restore" "${D:?}"`. Исходные резервные копии и протокол сохранить.
+
+## Замена действующей базы
+
+Только на том же сервере и только по решению владельца продукта ([rollback.md, раздел 2](rollback.md#2-кто-решает)), когда база в отдельном проекте восстановлена и проверена (шаги 1-7 раздела "Порядок"). Прежняя база остаётся рядом под именем `hub_before_restore`, служба PostgreSQL не пересоздаётся, архив журнала базы продолжается без разрыва. На диске нужно место ещё под одну базу. Порядок пройден 26.12.2026 на локальной репетиции с почти пустой базой. На staging его ещё не проходили: сделать это до первой настоящей замены и записать время в журнал ниже.
+
+1. Закрыть портал, остановить таймеры копий и переименовать прежнюю базу:
+
+   ```bash
+   live() { docker compose -f /opt/smartup-hub/compose.prod.yaml "$@"; }
+   live --profile replica stop caddy web web2 worker
+   systemctl stop hub-backup.timer hub-audit-export.timer
+   live exec -T postgres psql -U postgres -d postgres -c 'alter database hub rename to hub_before_restore'
+   ```
+
+   Ответ `ALTER DATABASE`. Если база занята другими сеансами, завершить работу того, кто подключён, и повторить.
+2. Создать пустую базу `hub` с теми же ролями и паролями. Функция `bootstrap_env` из шага 3 раздела "Каталог и оболочка", в новой оболочке задать её снова:
+
+   ```bash
+   bootstrap_env /opt/smartup-hub
+   live --profile bootstrap run --rm --no-deps bootstrap && shred -u /opt/smartup-hub/.env.bootstrap
+   ```
+
+3. Перенести проверенную базу и сверить число строк. Успех: `код 0`, `diff` ничего не печатает:
+
+   ```bash
+   set -o pipefail
+   hubr exec -T postgres pg_dump -U postgres -Fc hub < /dev/null \
+     | live exec -T postgres pg_restore -U postgres -d hub --clean --if-exists --exit-on-error --transaction-size=200; echo "код $?"
+   counts=/opt/smartup-hub/src/docker/drill/counts.sql
+   diff <(hubr exec -T postgres psql -U postgres -d hub -Atq < "$counts") <(live exec -T postgres psql -U postgres -d hub -Atq < "$counts")
+   ```
+
+4. Включить таймеры: `systemctl start hub-backup.timer hub-audit-export.timer`. Запустить портал по [разделу 5 памятки отката](rollback.md#5-откат-базы), выполнить шаги 8 и 9 раздела "Порядок". Снять копию вне очереди: `systemctl start hub-backup.service`, при включённом архиве ещё `systemctl start hub-base-backup.service`.
+5. Возврат к прежней базе, если новая не подошла. После команд снова включить таймеры и запустить портал, как в шаге 4:
+
+   ```bash
+   live --profile replica stop caddy web web2 worker
+   systemctl stop hub-backup.timer hub-audit-export.timer
+   live exec -T postgres psql -U postgres -d postgres -c 'alter database hub rename to hub_rejected'
+   live exec -T postgres psql -U postgres -d postgres -c 'alter database hub_before_restore rename to hub'
+   ```
+
+6. Удалить `hub_before_restore` можно только после письменного подтверждения владельца: `live exec -T postgres psql -U postgres -d postgres -c 'drop database hub_before_restore'`. До этого в ней остаются данные клиентов.
 
 ## Что теряется
 
@@ -127,3 +278,6 @@
 | 24.12.2026 | Изолированный PostgreSQL 18, отдельно Linux без сети и age 1.2.1 | Синтетика двух организаций, затем три типа файлов с одноразовым ключом | Полный RTO не измерялся | После потери источника версии сверены побайтно, чужая организация, удаление, запрет и неверный ключ отклонены. HTTP хранилища имитировался. Требуются отдельный аккаунт и учения с WAL. [Протокол RDY1](../plans/RDY1-release-progress.md) | Локальная проверка RDY1 |
 | 24.12.2026 | Временный PostgreSQL 18.7, age, локальный каталог вместо R2 | 23.12.2026 21:24:46 UTC, базовая копия 32 586 200 байт и 5 файлов WAL, отдельный дамп | 5 с только на распаковку и запуск PITR | Ночной дамп вернул 3 контрольные записи. Возврат по времени дал 2 ожидаемые записи, следующая транзакция отсутствует. Оповещение и полное время восстановления не проверены | Локальная проверка RDY1 |
 | 24.12.2026 | Временный PostgreSQL 18.7 и изолированный age | 23.12.2026 21:28:23.862956 UTC, синтетическая таблица метаданных обращений, идей и KB | 5 с на распаковку и запуск БД, полный RTO не измерялся | Восстановленная опись совпала. Поздняя опись с удалением отклонена. Для совпадающей описи три файла возвращены побайтно с имитацией HTTP. Права и хранилище владельца предстоит проверить | Локальная проверка RDY1 |
+| 26.12.2026 | Локальная репетиция GO1: контейнер Ubuntu 24.04 с systemd и своим Docker, 8 ГБ памяти. Выпуски собраны на машине разработки без зелёного полного прогона. Cloudflare, R2, Resend и Telegram заменены или отключены | Базовая копия и журнал (PITR), затем отдельный дамп, оба в проект `smartup-hub-restore` | PITR 5 секунд, дамп 15 секунд (база без данных клиентов) | Есть только запись до заданного момента. Число строк по таблицам совпало с источником, таблиц без `FORCE` RLS нет | Локальная репетиция GO1 |
+| 26.12.2026 | Там же | Раздел "Замена действующей базы", команды памятки дословно: возврат на момент перед порчей строки пользователя | 38 секунд от порчи до работающего портала, из них портал закрыт 11 секунд. Команды шли сценарием без пауз человека, база без данных клиентов | Испорченная строка вернулась, число строк совпало, ночная и базовая копии после замены проходят. Шаг 5 (возврат прежней базы) пройден в обе стороны. Опись вложений пустая: файлов в базе не было | Локальная репетиция GO1 |
+| 26.12.2026 | Там же, выпуск из зелёного полного прогона, портал установлен повторно на том же сервере | Базовая копия и журнал (PITR), затем отдельный дамп | PITR 2 секунды, дамп 10 секунд (база без данных клиентов) | С первого раза возврат на момент времени не удался: `wal-ship.sh` остановился на сегменте прежней базы в `wal-archive`, и сегменты новой в хранилище не ушли. После очистки каталога есть только запись до заданного момента, число строк совпало. Проверка каталога добавлена в [раздел 12 памятки запуска](launch.md) | Локальная репетиция GO1 |

@@ -26,8 +26,11 @@ test('правильный сервер: все пункты "есть", у ин
   expect(items.filter((i) => i.status === 'исключение').map((i) => i.item)).toEqual([
     'Контейнер caddy: не от root',
     'Контейнер caddy: файловая система только для чтения',
+    // Образы PDF и расшифровки речи собирают на самом сервере из кода выпуска: digest взять неоткуда.
+    'Контейнер export: образ по digest',
     'Контейнер postgres: не от root',
     'Контейнер postgres: файловая система только для чтения',
+    'Контейнер asr: образ по digest',
   ]);
   expect(items.map((i) => i.item)).toEqual(expect.arrayContaining(['SSH: вход по паролю выключен', 'SSH: вход root выключен', 'Автоматические обновления безопасности включены', 'Контейнер web: не от root', 'Caddy: только адреса Cloudflare']));
 });
@@ -60,6 +63,32 @@ test('контейнер без read_only или с user root, образ без
   ]);
   files.containers[2]!.Config.User = '';
   expect(failing(auditServer(files))).toContain('Контейнер worker: не от root');
+});
+
+test('образ по содержимому: deploy.sh задаёт HUB_IMAGE голым ID, реестр даёт имя с @sha256; чужой тег не проходит', () => {
+  const items = (image: string, at = 1) => {
+    const files = good();
+    files.containers[at]!.Config.Image = image;
+    return failing(auditServer(files));
+  };
+  const id = `sha256:${'a'.repeat(64)}`;
+  expect(items(id)).toEqual([]);
+  expect(items(`ghcr.io/example/smartup-hub:1.0.0@${id}`)).toEqual([]);
+  for (const image of ['smartuphub:kb-export', `evil-${id}`, id.slice(0, -1), 'sha256:latest']) expect(items(image), image).toEqual(['Контейнер web: образ по digest']);
+  // Исключение только для своего имени образа PDF и расшифровки речи: другой тег у той же службы это "нет".
+  expect(items(id, 3)).toEqual([]);
+  expect(items('ghcr.io/example/kb-export:latest', 3)).toEqual(['Контейнер export: образ по digest']);
+  expect(items(id, 6)).toEqual([]);
+  for (const image of ['ghcr.io/example/asr:latest', 'smartuphub:asr-old', 'smartuphub:kb-export']) expect(items(image, 6), image).toEqual(['Контейнер asr: образ по digest']);
+});
+
+test('печать PDF, её шлюз и расшифровка речи проверяются так же, как портал: не от root и только чтение', () => {
+  for (const [at, name] of [[3, 'export'], [5, 'export-gate'], [6, 'asr']] as const) {
+    const files = good();
+    files.containers[at]!.Config.User = '';
+    files.containers[at]!.HostConfig.ReadonlyRootfs = false;
+    expect(failing(auditServer(files))).toEqual([`Контейнер ${name}: не от root`, `Контейнер ${name}: файловая система только для чтения`]);
+  }
 });
 
 test('Caddy пускает все адреса: "нет" с пояснением про staging; значение переменной не печатается', () => {

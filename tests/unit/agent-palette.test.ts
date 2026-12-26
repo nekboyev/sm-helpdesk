@@ -80,6 +80,35 @@ test('отказ одной группы не раскрывает ошибку,
   expect(JSON.stringify(groups)).not.toContain('закрытый текст');
 });
 
+test('общий срок истёк: названы и начатые, и не начатые группы; закрытая палитра в журнал не пишет', async () => {
+  vi.useFakeTimers();
+  const failed: string[] = [];
+  const build = (ms: number): PaletteSource[] => paletteKinds.map(kind => ({
+    kind,
+    load: () => new Promise(resolve => setTimeout(() => resolve({ items: [] }), ms)),
+    onFailure: reason => failed.push(kind + ':' + reason),
+  }));
+  // Каждая группа укладывается в свои 500 мс, но за 950 мс успевают только две очереди по три.
+  const slow = collectPalette(build(450), new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2000);
+  await slow;
+  expect(failed).toEqual(paletteKinds.slice(6).map(kind => kind + ':unfinished'));
+  // Первые три зависли и заняли все места: остальные не начинались, иначе в журнале видны только три.
+  failed.length = 0;
+  const stuck = collectPalette(build(60_000), new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2000);
+  await stuck;
+  expect(failed).toEqual(paletteKinds.map((kind, i) => kind + (i < 3 ? ':timeout' : ':unfinished')));
+  failed.length = 0;
+  const abort = new AbortController();
+  const closed = collectPalette(build(450), abort.signal);
+  await vi.advanceTimersByTimeAsync(100);
+  abort.abort();
+  await vi.advanceTimersByTimeAsync(2000);
+  await closed;
+  expect(failed).toEqual([]);
+});
+
 test('общий срок и три параллельных источника, запоздалый результат не меняет выдачу', async () => {
   vi.useFakeTimers();
   const wait = Promise.withResolvers<void>();

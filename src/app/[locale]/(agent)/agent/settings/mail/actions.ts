@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { isHdnError, saveOncall, saveSupportAddresses, sendInboundTest, sendOncallTest, removeSuppression, unblockSender } from '@/modules/hdn/api/mail-settings';
 import { requireStaffActor, type StaffContext } from '@/modules/hdu/api';
+import { logEvent } from '@/lib/log';
 import { addressList, MAIL, splitEmails } from './editor';
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
@@ -23,7 +24,13 @@ async function run(done: Outcome, action: (staff: StaffContext) => Promise<strin
   try {
     issue = await action(staff);
   } catch (error) {
-    if (done === 'test' && !isHdnError(error)) redirect(`${page}&error=test`);
+    if (done === 'test' && !isHdnError(error)) {
+      // На странице только "не отправлено". Статус ответа сервиса почты нужен дежурному: неверный ключ или домен.
+      logEvent('warn', 'settings.mail_test_failed', {
+        error: error instanceof Error ? error.name : 'unknown', status: (error as { status?: unknown } | null)?.status ?? null,
+      });
+      redirect(`${page}&error=test`);
+    }
     if (!isHdnError(error)) throw error;
     issue = error.code;
   }

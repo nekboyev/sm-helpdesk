@@ -25,6 +25,12 @@ test('переход в карточку, отбор и возврат огра�
   expect(href(fromParams({ tab: 'constructor', view: 'other', status: 'other', find: ['y'] }), 'id')).toBe('/agent/settings/webhooks/id');
 });
 
+test('ключ листания журнала: идентификатор, который не пройдёт разбор, отбрасывается', () => {
+  const cursor = '0199b1a0-7c1e-7d3a-9f00-0123456789ab';
+  expect(fromParams({ cursor }).cursor).toBe(cursor);
+  expect(fromParams({ cursor: '11111111-1111-1111-1111-111111111111' }).cursor).toBe('');
+});
+
 test('очередь после попытки отличима от новой отправки, конечный исход имеет приоритет', () => {
   expect(deliveryPhase({status: 'queued', attempts: 0})).toBe('queued');
   expect(deliveryPhase({status: 'queued', attempts: 1})).toBe('retry');

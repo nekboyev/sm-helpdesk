@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Browser, test as setup } from '@playwright/test';
+import { withOwnAddress } from './helpers/client';
 import { acceptAndEnroll, AUTH_DIR, createStaffInvitation, type E2eStaff, staffFile, type StaffKey, staffWorkersFile, storageStatePath } from './helpers/staff';
 
 // Сотрудники для браузерных тестов: по одному на роль. Каждый проходит путь настоящего сотрудника:
@@ -30,6 +31,7 @@ async function enrollSlot(browser: Browser, slot: number, run: string): Promise<
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
+      await withOwnAddress(page);
       const totpSecret = await acceptAndEnroll(page, { token, email, password });
       await context.storageState({ path: storageStatePath(account.key, slot) });
       saved[account.key] = { ...account, email, password, totpSecret };

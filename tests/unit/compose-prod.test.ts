@@ -143,7 +143,10 @@ test('Caddy пускает только доверенные адреса (Cloud
 });
 
 test('журнал доступа Caddy в JSON, одноразовые значения из адреса и ключи вебхуков в пути вырезаны (план AU2, И4-5)', () => {
-  expect(caddyfile).toMatch(/log \{[\s\S]*output stdout[\s\S]*format filter/);
+  expect(caddyfile).toMatch(/log \{\s+output stdout\s+import safe_log\s+\}/);
+  expect(caddyfile).toMatch(/\(safe_log\) \{\s+format filter/);
+  // Ошибки прокси Caddy пишет в общий журнал: он идёт через тот же фильтр (план GO1, ASVS 14.2.1 и 16.2.5).
+  expect(caddyfile).toMatch(/\n\{[^}]*log default \{\s+import safe_log\s+\}/);
   // Одно правило regexp на request>uri: в Caddy 2.11 у поля один фильтр, фильтра multiple нет. Синтаксис RE2 совпадает
   // с JavaScript для этого выражения; замена ${1}${2} в Go даёт пустую строку для группы без совпадения.
   const m = /request>uri regexp (\S+) (\S+)/.exec(caddyfile);
@@ -152,9 +155,11 @@ test('журнал доступа Caddy в JSON, одноразовые знач
   expect(replacement).toBe('${1}${2}REDACTED');
   const apply = (uri: string) => uri.replace(new RegExp(pattern, 'g'), (_all, a?: string, b?: string) => `${a ?? ''}${b ?? ''}REDACTED`);
   expect(apply('/api/webhooks/telephony/k3y-SECRET')).toBe('/api/webhooks/telephony/REDACTED');
-  expect(apply('/api/webhooks/channels/abcSECRET?x=1')).toBe('/api/webhooks/channels/REDACTED?x=1');
-  expect(apply('/ru/login/verify?token=T1&next=/ru&code=C2&state=S3')).toBe('/ru/login/verify?token=REDACTED&next=/ru&code=REDACTED&state=REDACTED');
-  expect(apply('/ru/agent?page=2')).toBe('/ru/agent?page=2');
+  expect(apply('/api/webhooks/channels/abcSECRET?x=1')).toBe('/api/webhooks/channels/REDACTED?REDACTED');
+  // Строка запроса целиком: токен бывает и внутри ?next=, а в ?q= бывает текст клиента или телефон.
+  for (const query of ['token=T1&next=/ru&code=C2&state=S3', 'next=%2Fru%2Finvite%3Ftoken%3DT1', 'q=%D0%BE%D1%88%D0%B8%D0%B1%D0%BA%D0%B0'])
+    expect(apply(`/ru/login?${query}`)).toBe('/ru/login?REDACTED');
+  expect(apply('/ru/agent')).toBe('/ru/agent');
   // Каждый адрес приложения с секретом в пути есть в выражении: новый такой адрес без правки журнала не пройдёт.
   const secretRoutes = ['telephony', 'channels'];
   for (const route of secretRoutes) expect(apply(`/api/webhooks/${route}/SECRET`)).not.toContain('SECRET');
@@ -166,6 +171,8 @@ test('журнал доступа Caddy без секретных заголов
   for (const header of ['X-Telegram-Bot-Api-Secret-Token', 'Referer', 'Svix-Signature']) expect(caddyfile).toMatch(new RegExp(`request>headers>${header} delete`));
   // Переадресация может нести токен в адресе (страницы входа по ссылке возвращают ошибку в тот же адрес).
   expect(caddyfile).toMatch(/resp_headers>Location delete/);
+  // То же у действий форм: Next.js кладёт адрес переадресации в X-Action-Redirect, а не в Location.
+  expect(caddyfile).toMatch(/resp_headers>X-Action-Redirect delete/);
 });
 
 // Защита контейнеров (аудит 23.11.2026, находка S9; план W1, задача 9).
@@ -290,6 +297,8 @@ test('Caddy отвечает 405 на TRACE и TRACK до портала (ASVS 5
 test('Caddy не затирает Referrer-Policy страниц виджета: своё значение только для ответа без него (ASVS 5.0.0, требование 3.4.5)', () => {
   // Страницы виджета и мобильного приложения отвечают no-referrer (src/security/csp.ts, план M6). Заголовок без "?"
   // Caddy ставил поверх ответа портала (проверено на Caddy 2.10.2 при подготовке M9).
+  // HSTS отдельной строкой: в блоке с "-Server" он откладывается, и ответы Caddy об ошибке уходили без него.
+  expect(caddyfile).toMatch(/^\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"$/m);
   expect(caddyfile).toMatch(/\?Referrer-Policy "strict-origin-when-cross-origin"/);
   expect(caddyfile).not.toMatch(/^\s*Referrer-Policy /m);
 });
@@ -315,6 +324,13 @@ test('Typesense (план W6, решения 3, 13, 16): образ 30.2 по di
   expect(ts.environment).toBeUndefined();
   expect((compose.secrets as Record<string, { file: string }>).typesense_api_key?.file).toBe('./secrets/typesense_api_key');
   expect(Object.keys(compose.volumes as object)).toContain('typesense_data');
+});
+
+test('Typesense читает файл главного ключа: он принадлежит deploy с правами 600, а процесс идёт от root без привилегий ядра', () => {
+  // Не DAC_READ_SEARCH: с ним seccomp Docker разрешает open_by_handle_at, то есть чтение файлов сервера.
+  expect(services.typesense?.cap_add).toEqual(['DAC_OVERRIDE']);
+  // Привилегии возвращены только Caddy (порты 80 и 443) и Typesense (чтение ключа).
+  expect(Object.entries(services).filter(([, s]) => s.cap_add !== undefined).map(([name]) => name)).toEqual(['caddy', 'typesense']);
 });
 
 test('ключ записи индекса только у фонового процесса: у портала только файл .env', () => {
@@ -362,13 +378,26 @@ test('локальная отметка worker отвергает старое, 
   for (const time of [String(now - 180_000), String(now + 1), '', 'NaN']) expect(freshHeartbeat(time, now)).toBe(false);
 });
 
+test('GO1. TEI запускается в своём пределе памяти: пачка ограничена, готовность видна', () => {
+  // Со штатной пачкой в 16384 токена прогрев BGE-M3 не помещается и в 7,5 ГБ: служба падала бы по кругу (решение 0655).
+  // С пачкой 2048 измерено до 2,1 ГБ, длинный текст TEI обрезает сам.
+  for (const name of ['tei', 'tei-download']) {
+    const command = services[name]?.command as string[];
+    expect(command[command.indexOf('--max-batch-tokens') + 1], name).toBe('2048');
+  }
+  // В образе нет curl, wget и grep: проверка через /dev/tcp оболочки bash. Знак доллара в compose удваивается.
+  const check = (services.tei?.healthcheck as { test: string[] }).test;
+  expect(check.slice(0, 3)).toEqual(['CMD', 'bash', '-c']);
+  expect(check[3]).toContain('/dev/tcp/127.0.0.1/80');
+  expect(check[3]).toContain('$$line');
+});
+
 test('у каждой постоянной службы есть проверка готовности', () => {
   // План OPS1, часть В (решение 0654): без проверки docker compose ps показывает "running" у зависшей службы.
   // Одноразовые задачи (профили tools и bootstrap) проверки не требуют.
   const oneOff = (s: Record<string, unknown>) => ((s.profiles as string[] | undefined) ?? []).some((p) => p === 'tools' || p === 'bootstrap');
-  // asr: проверка задана в образе (docker/asr/Dockerfile). tei: команду проверки нельзя подтвердить без образа с
-  // весами модели, долг записан в docs/plans/OPS1-report.md; сбой TEI портал переносит (подсказка идёт по словам).
-  const elsewhere = ['asr', 'tei'];
+  // asr: проверка задана в образе (docker/asr/Dockerfile).
+  const elsewhere = ['asr'];
   const missing = Object.entries(services)
     .filter(([name, s]) => !oneOff(s) && !elsewhere.includes(name) && s.healthcheck === undefined)
     .map(([name]) => name);

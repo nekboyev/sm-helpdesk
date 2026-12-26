@@ -12,7 +12,7 @@
   {
     "Name": "/smartup-hub-web-1",
     "Config": {
-      "Image": "ghcr.io/example/smartup-hub:1.0.0@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "Image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
       "User": "1001:1001",
       "Env": ["DATABASE_URL_APP=postgres://hub_app:SECRET-APP-PASSWORD@postgres:5432/hub", "BETTER_AUTH_SECRET=SECRET-SESSION-KEY"],
       "Labels": { "com.docker.compose.service": "web" }
@@ -22,10 +22,20 @@
   {
     "Name": "/smartup-hub-worker-1",
     "Config": {
-      "Image": "ghcr.io/example/smartup-hub:1.0.0@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "Image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
       "User": "1001:1001",
       "Env": ["ANTHROPIC_API_KEY=SECRET-ANTHROPIC-KEY"],
       "Labels": { "com.docker.compose.service": "worker" }
+    },
+    "HostConfig": { "ReadonlyRootfs": true, "PortBindings": {} }
+  },
+  {
+    "Name": "/smartup-hub-export-1",
+    "Config": {
+      "Image": "smartuphub:kb-export",
+      "User": "1001:1001",
+      "Env": ["NODE_ENV=production"],
+      "Labels": { "com.docker.compose.service": "export" }
     },
     "HostConfig": { "ReadonlyRootfs": true, "PortBindings": {} }
   },
@@ -38,5 +48,25 @@
       "Labels": { "com.docker.compose.service": "postgres" }
     },
     "HostConfig": { "ReadonlyRootfs": false, "PortBindings": {} }
+  },
+  {
+    "Name": "/smartup-hub-export-gate-1",
+    "Config": {
+      "Image": "caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b",
+      "User": "1001:1001",
+      "Env": ["HUB_UPSTREAMS=web:3000"],
+      "Labels": { "com.docker.compose.service": "export-gate" }
+    },
+    "HostConfig": { "ReadonlyRootfs": true, "PortBindings": {} }
+  },
+  {
+    "Name": "/smartup-hub-asr-1",
+    "Config": {
+      "Image": "smartuphub:asr",
+      "User": "1001:1001",
+      "Env": ["ASR_THREADS=4"],
+      "Labels": { "com.docker.compose.service": "asr" }
+    },
+    "HostConfig": { "ReadonlyRootfs": true, "PortBindings": {} }
   }
 ]

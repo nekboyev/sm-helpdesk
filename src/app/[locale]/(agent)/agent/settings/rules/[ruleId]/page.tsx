@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
 import { Link } from '@/i18n/navigation';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 import { BASE, ruleFilters, ruleQuery } from '../directory';
 import { requireStaffActor } from '@/modules/hdu/api';
 import { RULE_EVENTS, listRuleRuns, readRule } from '@/modules/hdw/api';
@@ -32,7 +32,6 @@ export const generateMetadata = localizedTitle('agent.settings.rules.title');
 
 const DONE = new Set(['created', 'saved', 'restored', 'enabled', 'disabled']);
 const ERRORS = new Set(['forbidden', 'stale_session', 'invalid_input', 'not_found', 'builtin_rule', 'not_builtin']);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RESULT_TONES = { applied: 'green', partial: 'orange', failed: 'danger', skipped_loop: 'danger', no_match: 'gray' } as const;
 
 export default async function RulePage({ params, searchParams }: PageProps<'/[locale]/agent/settings/rules/[ruleId]'>) {
@@ -43,8 +42,7 @@ export default async function RulePage({ params, searchParams }: PageProps<'/[lo
   const query = await searchParams;
   const done = firstParam(query.done);
   const error = firstParam(query.error);
-  const cursorParam = firstParam(query.cursor);
-  const cursor = cursorParam && UUID.test(cursorParam) ? cursorParam : null;
+  const cursor = uuidParam(query.cursor) ?? null;
   const t = await getTranslations('agent');
   const r = await getTranslations('agent.settings.rules');
   const d = await getDates();

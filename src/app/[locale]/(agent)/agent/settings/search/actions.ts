@@ -5,6 +5,7 @@ import { isHdcError, requestSearchIndex, searchIndexSnapshot } from '@/modules/h
 import { isHdkError } from '@/modules/hdk/api/errors';
 import { checkSearchSetting, saveSearchSetting, searchSettingsText } from '@/modules/hdk/api/search-settings';
 import { requireStaffActor } from '@/modules/hdu/api';
+import { logEvent } from '@/lib/log';
 import { changeCount, KINDS } from './view';
 
 const command = z.strictObject({
@@ -13,6 +14,10 @@ const command = z.strictObject({
   intent: z.enum(['check', 'save']),
   clear: z.boolean(),
 });
+
+/** На странице общая фраза, причина для дежурного в журнале. Без текста ошибки: в нём бывают значения настройки. */
+const logFailure = (step: 'check' | 'save' | 'index', error: unknown) =>
+  logEvent('warn', 'settings.search_failed', { error: error instanceof Error ? error.name : 'unknown', step });
 
 export type EditorResult =
   | { status: 'saved'; text: string }
@@ -34,6 +39,7 @@ export async function saveSearchSettingAction(form: FormData): Promise<EditorRes
     return intent === 'check' ? { status: 'checked' } : { status: 'saved', text: (await searchSettingsText(staff))[kind] };
   } catch (error) {
     if (isHdkError(error) && (error.code === 'invalid_input' || error.code === 'stale_session' || error.code === 'forbidden')) return { status: error.code };
+    logFailure(intent, error);
     return { status: 'problem' };
   }
 }
@@ -51,6 +57,8 @@ export async function indexAction(data: FormData) {
     });
     return { ok: true, task: task === 'sync' ? 'sync' : 'reindex' } as const;
   } catch (error) {
-    return { ok: false, error: isHdcError(error) ? error.code : 'failure' } as const;
+    if (isHdcError(error)) return { ok: false, error: error.code } as const;
+    logFailure('index', error);
+    return { ok: false, error: 'failure' } as const;
   }
 }

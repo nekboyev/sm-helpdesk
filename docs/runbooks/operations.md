@@ -2,7 +2,7 @@
 
 Для дежурного и администратора сервера. Здесь порядок осмотра и короткая таблица "признак, действие" со ссылками на подробные памятки. Установка: `launch.md`. Плановые работы по календарю: `maintenance.md`. Схема служб: `docs/ops/deployment.md`.
 
-Команды ниже идут на сервере от пользователя выкладки; `hubc` это `docker compose -f /opt/smartup-hub/compose.prod.yaml` (`launch.md`, раздел 8).
+Команды `hubc`, `hub`, `docker` и `deploy.sh` идут на сервере в оболочке пользователя выкладки (`sudo -iu deploy`), функции `hubc` и `hub` описаны в `launch.md`, раздел 8. Команды с `sudo` и `systemctl` администратор выполняет из своей учётной записи.
 
 ## 1. Откуда приходят сигналы
 
@@ -20,7 +20,7 @@
 - [ ] `hubc ps`: все службы `running`, у служб с проверкой готовности состояние `healthy`.
 - [ ] `systemctl list-timers "hub-*"`: у каждого таймера есть прошлый и следующий запуск; `systemctl --failed` пуст.
 - [ ] Ночная копия прошла: последняя строка `/var/log/hub-backup.log` за сегодня без ошибки. Если копии нет дольше 26 часов, портал пришлёт `backup_stale`.
-- [ ] При включённом архиве журнала базы: `/var/log/hub-wal.log` без ошибок, в `/opt/smartup-hub/wal-archive` нет старых сегментов.
+- [ ] При включённом архиве журнала базы: `/var/log/hub-wal.log` без ошибок, `sudo ls -l /opt/smartup-hub/wal-archive` не показывает старых сегментов.
 - [ ] `df -h /`: занято меньше 70%.
 
 ## 3. Раз в неделю (15 минут)
@@ -50,7 +50,7 @@
 | Нет отметок ресурсов (`host_mark_stale`) | `systemctl status hub-host-watch.timer` | `sudo systemctl enable --now hub-host-watch.timer` или повторить `provision.sh apply` | `launch.md`, раздел 12 |
 | Копии устарели (`backup_stale`) | `systemctl status hub-backup.service`, `/var/log/hub-backup.log` | Устранить причину, запустить вручную: `sudo systemctl start hub-backup.service` | `restore.md` |
 | Архив журнала базы не сохраняется (`archive_failing`) | Место на диске, права `wal-archive`, `/var/log/hub-wal.log` | Освободить место; сегменты уйдут сами | `launch.md`, раздел 12 |
-| Поиск работает без опечаток (`search_unavailable`) | `hubc ps typesense` | Поиск идёт через PostgreSQL, срочности нет; после восстановления `hub search:reindex` при расхождении | `incident.md`, раздел 6 |
+| Поиск работает без опечаток (`search_unavailable`) | `hubc ps typesense` | Поиск идёт через PostgreSQL, срочности нет; после восстановления `hubc exec worker node hub.mjs search:reindex` при расхождении | `incident.md`, раздел 6 |
 | Служба перезапускается по кругу | `hubc logs --tail 100 <служба>`, `docker inspect` на `OOMKilled` | Не хватает памяти: поднять `*_MEM_LIMIT` в пределах бюджета. После выкладки: откат | `launch.md`, раздел 1 |
 | После выкладки растут ошибки | `deploy.sh status`, журнал `web` | Откат кода; базу не откатывать без решения владельца | `rollback.md` |
 | Подозрение на взлом, утечку ключа, чужой вход | Ничего не удалять | Действовать по памятке инцидента с первой строки | `incident.md` |

@@ -129,7 +129,8 @@ export async function timedPalette(sources: () => PaletteSource[]) {
   const wrapped = inputs.map<PaletteSource>(({ kind, load }, index) => ({
     kind,
     onFailure(reason) {
-      timings[index]!.reason = reason === 'timeout' ? 'source500' : 'error';
+      // Группу, не успевшую за общий срок, ниже различаем сами: notStarted или total950.
+      if (reason !== 'unfinished') timings[index]!.reason = reason === 'timeout' ? 'source500' : 'error';
     },
     load() {
       const timing = timings[index]!;

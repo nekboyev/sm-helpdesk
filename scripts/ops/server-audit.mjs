@@ -13,10 +13,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Службы портала: файловая система только для чтения; кроме tei и typesense ещё и не от root. */
-const PORTAL_SERVICES = ['web', 'web2', 'worker', 'migrate', 'bootstrap'];
+const PORTAL_SERVICES = ['web', 'web2', 'worker', 'migrate', 'bootstrap', 'export', 'export-gate', 'asr'];
 const READ_ONLY_SERVICES = [...PORTAL_SERVICES, 'tei', 'typesense'];
 /** Образы инфраструктуры сами сбрасывают права или пишут на свои тома: исключение, записанное в памятке запуска. */
 const INFRA_EXCEPTIONS = { caddy: 'слушает 80 и 443, пишет сертификаты на свой том', postgres: 'пишет данные на свой том', clamav: 'обновляет базы сигнатур на своём томе', 'tei-download': 'разовая загрузка весов модели' };
+/** Образы PDF и расшифровки речи собирают на самом сервере (launch.md, разделы 8 и 9): в реестре их нет, digest взять неоткуда. */
+const SERVER_BUILT = { export: 'smartuphub:kb-export', asr: 'smartuphub:asr' };
 const ALLOWED_PORTS = new Set(['80/tcp', '443/tcp']);
 
 /**
@@ -85,7 +87,9 @@ export function auditServer(files) {
     else if (ports.length > 0) yes(`${label}: наружу только 80 и 443`);
 
     const image = String(config.Image ?? '');
-    if (/@sha256:[0-9a-f]{64}$/.test(image)) yes(`${label}: образ по digest`);
+    // deploy.sh задаёт образ портала голым ID (sha256:...): это тоже содержимое, а не тег.
+    if (/(^|@)sha256:[0-9a-f]{64}$/.test(image)) yes(`${label}: образ по digest`);
+    else if (image === SERVER_BUILT[/** @type {keyof typeof SERVER_BUILT} */ (service)]) items.push({ item: `${label}: образ по digest`, status: 'исключение', note: 'собран на этом сервере из кода выпуска' });
     else no(`${label}: образ по digest`, 'образ задан тегом без @sha256');
 
     const exception = INFRA_EXCEPTIONS[/** @type {keyof typeof INFRA_EXCEPTIONS} */ (service)];

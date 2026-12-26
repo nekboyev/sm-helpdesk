@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { cookieValue } from '@/lib/cookies';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 
 // Общие помощники вместо копий в каждой странице и модуле (проверка main, Q10).
 
@@ -9,6 +9,13 @@ test('первое значение параметра адреса', () => {
   expect(firstParam(['a', 'b'])).toBe('a');
   expect(firstParam(undefined)).toBeUndefined();
   expect(firstParam([])).toBeUndefined();
+});
+
+test('идентификатор из адреса: чужое значение отбрасывается, а не роняет страницу', () => {
+  const id = '0199b1a0-7c1e-7d3a-9f00-0123456789ab';
+  expect(uuidParam(id)).toBe(id);
+  expect(uuidParam([id, 'x'])).toBe(id);
+  for (const value of ['2', '', `${id}'`, '-'.repeat(36), '11111111-1111-1111-1111-111111111111', undefined]) expect(uuidParam(value)).toBeUndefined();
 });
 
 test('значение куки по имени без раскодирования, похожее имя не подходит', () => {

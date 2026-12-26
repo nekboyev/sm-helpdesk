@@ -385,7 +385,7 @@ test.skipIf(process.platform === 'win32')('собранный worker.mjs зап�
   // Без окружения процесс не стартует и называет причину.
   const refused = spawnSync(process.execPath, ['worker.mjs'], { cwd: dir, env: { PATH: process.env.PATH ?? '' } as unknown as NodeJS.ProcessEnv, encoding: 'utf8' });
   expect(refused.status).toBe(1);
-  expect(refused.stderr).toMatch(/Фоновый процесс не запущен: Неверные переменные окружения/);
+  expect(refused.stderr).toMatch(/worker\.start_failed .*Неверные переменные окружения: .*HUB_URL/);
   const child = spawn(process.execPath, ['worker.mjs'], { cwd: dir, env: { ...process.env, FILE_STORAGE_DIR: join(dir, 'storage') } });
   let output = '';
   child.stdout.on('data', (piece) => (output += String(piece)));

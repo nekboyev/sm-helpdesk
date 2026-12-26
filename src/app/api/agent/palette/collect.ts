@@ -1,12 +1,15 @@
 import 'server-only';
 import type { PaletteGroup, PaletteItem, PaletteKind } from '@/lib/palette';
 
+/** timeout: группа не ответила за свой срок; error: отказала; unfinished: не успела за общий срок или не начиналась. */
+export type PaletteFailure = 'timeout' | 'error' | 'unfinished';
+
 export type PaletteSource = {
   kind: PaletteKind;
   /** null означает, что группа сотруднику не разрешена. */
   load: () => Promise<{ items: PaletteItem[]; next?: string; href?: string; partial?: boolean } | null>;
-  /** Внутреннее наблюдение за исходом группы до общей остановки. Данные и исключения не передаются. */
-  onFailure?: (reason: 'timeout' | 'error') => void;
+  /** Внутреннее наблюдение за исходом группы. Данные и исключения не передаются; закрытая палитра это не отказ. */
+  onFailure?: (reason: PaletteFailure) => void;
 };
 
 function groupOf(kind: PaletteKind, page: NonNullable<Awaited<ReturnType<PaletteSource['load']>>>, expanded: boolean): PaletteGroup {
@@ -29,6 +32,7 @@ const TOTAL_MS = 950;
 /** Не освобождаем слот зависшего вызова досрочно. Остальные исполнители продолжают разбирать очередь. */
 export async function collectPalette(sources: PaletteSource[], signal: AbortSignal, expanded = false): Promise<PaletteGroup[]> {
   const result: (PaletteGroup | null)[] = sources.map(({ kind }) => ({ kind, items: [], unavailable: true }));
+  const settled = new Set<number>();
   let next = 0;
   let stopped = signal.aborted;
   const end = Promise.withResolvers<void>();
@@ -44,6 +48,7 @@ export async function collectPalette(sources: PaletteSource[], signal: AbortSign
       try {
         const page = await Promise.race([source.load(), timeout.promise]);
         if (stopped) return;
+        settled.add(index);
         if (page === 'timeout') {
           source.onFailure?.('timeout');
           return;
@@ -52,7 +57,9 @@ export async function collectPalette(sources: PaletteSource[], signal: AbortSign
         else result[index] = groupOf(source.kind, page, expanded);
       } catch {
         // Оставляем только признак недоступности, без текста исключения и параметров запроса.
-        if (!stopped) source.onFailure?.('error');
+        if (stopped) return;
+        settled.add(index);
+        source.onFailure?.('error');
       } finally {
         clearTimeout(limit);
       }
@@ -60,6 +67,7 @@ export async function collectPalette(sources: PaletteSource[], signal: AbortSign
   }
   try {
     await Promise.race([Promise.all(Array.from({ length: PARALLEL }, work)), end.promise]);
+    if (!signal.aborted) sources.forEach((source, index) => { if (!settled.has(index)) source.onFailure?.('unfinished'); });
     return result.filter((group): group is PaletteGroup => !!group)
       .sort((a, b) => (a.items[0]?.rank ?? Infinity) - (b.items[0]?.rank ?? Infinity));
   } finally {

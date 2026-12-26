@@ -10,7 +10,7 @@ import { DEV_TASK_REF_MAX, DEV_TASK_TITLE_MAX, DEV_TASK_URL_MAX, devTrackerMode 
 import { type ModerationSimilar, similarForModeration, staffIdeaCard } from '@/modules/hdi/api/staff';
 import { listActiveModules } from '@/modules/hdr/api';
 import { requireStaffActor } from '@/modules/hdu/api';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 import { Alert } from '@/ui/components/alert';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { StatusCounters } from '@/ui/components/StatusCounters';
@@ -486,7 +486,7 @@ export default async function AgentIdeaPage({ params, searchParams }: { params: 
       <StaffComments
         actor={staff.actor}
         number={card.number}
-        after={firstParam(search.after)}
+        after={uuidParam(search.after)}
         canModerate={card.canModerate}
         canReply={card.status !== 'pending_review' && card.status !== 'declined' && card.status !== 'merged'}
       />

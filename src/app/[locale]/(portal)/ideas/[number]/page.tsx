@@ -12,7 +12,7 @@ import { voteMode } from '@/modules/hdi/api/settings';
 import { cycleMonth, ideaRef, parseIdeaNumber } from '@/modules/hdi/api/constants';
 import { listActiveModules } from '@/modules/hdr/api';
 import { requireClientActor } from '@/modules/hdu/api';
-import { firstParam } from '@/lib/search-params';
+import { firstParam, uuidParam } from '@/lib/search-params';
 import { Alert } from '@/ui/components/alert';
 import { Button } from '@/ui/components/button';
 import { Card } from '@/ui/components/card';
@@ -211,7 +211,7 @@ export default async function ClientIdeaPage({ params, searchParams }: { params:
           <IdeaComments
             actor={client.actor}
             number={idea.number}
-            after={firstParam(search.after)}
+            after={uuidParam(search.after)}
             canComment={idea.status !== 'declined' && idea.status !== 'merged'}
             pendingReview={idea.status === 'pending_review'}
           />

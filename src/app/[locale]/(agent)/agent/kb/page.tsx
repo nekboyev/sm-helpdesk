@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
 import { Link } from '@/i18n/navigation';
 import { isLocale, type Locale, LOCALES } from '@/i18n/locales';
+import { uuidParam } from '@/lib/search-params';
 import { ARTICLE_TYPES, type ArticleType, KB_LEVELS, SPACE_CODE_PATTERN } from '@/modules/hdk/api/constants';
 import { KB_LIST_STATES, type KbLanguageState, listKbArticlesPage, visibleSections } from '@/modules/hdk/api/kb-list';
 import { listTags } from '@/modules/hdk/api/tags';
@@ -41,7 +42,6 @@ export const generateMetadata = localizedTitle('agent.kb.list.title');
 // вместо строки из 14 ссылок под заголовком (шаг U1-5, решение 0305); под заголовком только ссылка на публичную справку.
 
 const BULK_FORM = 'kb-bulk';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const languageIcons = {
   published: [CircleCheck, 'text-label-green-fg'], draft: [PencilLine, 'text-label-blue-fg'],
   machine: [WandSparkles, 'text-label-purple-fg'], outdated: [TriangleAlert, 'text-label-orange-fg'],
@@ -67,13 +67,13 @@ export default async function KbListPage({ searchParams }: { searchParams: Promi
   const state = KB_LIST_STATES.find((key) => key === query.state);
   const spaces = await visibleSections(staff);
   const spaceCode = query.space && SPACE_CODE_PATTERN.test(query.space) && spaces.some((space) => space.code === query.space) ? query.space : undefined;
-  const sectionSpace = query.section && UUID.test(query.section)
+  const sectionSpace = uuidParam(query.section)
     ? spaces.find((space) => (!spaceCode || space.code === spaceCode) && space.sections.some((section) => section.sectionId === query.section))
     : undefined;
   const sectionId = sectionSpace ? query.section : undefined;
   const type = query.type && (ARTICLE_TYPES as readonly string[]).includes(query.type) ? (query.type as ArticleType) : undefined;
   const lang = query.lang && isLocale(query.lang) ? query.lang : undefined;
-  const ownerId = query.owner && UUID.test(query.owner) ? query.owner : undefined;
+  const ownerId = uuidParam(query.owner);
   const q = query.q?.trim().slice(0, 200) || undefined;
   const verify = query.verify === '1';
   const after = query.after && CURSOR.test(query.after) ? query.after : undefined;

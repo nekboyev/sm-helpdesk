@@ -40,6 +40,7 @@ test('администратор приглашает коллегу, колле
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
+  await withOwnAddress(guest);
   const link = await mailLink(email, 'invitation');
   // Почтовый сканер открыл ссылку первым: приглашение от этого не принимается.
   expect((await guestContext.request.get(link)).status()).toBe(200);

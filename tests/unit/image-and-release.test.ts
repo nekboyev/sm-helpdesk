@@ -9,6 +9,14 @@ const dockerfile = readFileSync('Dockerfile', 'utf8');
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const smoke = readFileSync('scripts/checks/image-smoke.mjs', 'utf8');
 
+test('GO1. Сборка образа не зависит от памяти машины: предел Node задан для сборки и не попадает в рабочий образ', () => {
+  const [build, run] = dockerfile.split(/^FROM \$\{NODE_IMAGE\} AS run$/m);
+  // Проверке типов нужно около 4,5 ГБ (docs/onboarding.md). Без предела Node в контейнере берёт четверть памяти машины.
+  expect(build).toMatch(/^RUN NODE_OPTIONS=--max-old-space-size=6144 pnpm build$/m);
+  expect(run).toBeDefined();
+  expect(run).not.toContain('max-old-space-size');
+});
+
 test('RDY1. Проверка образа удаляет только свой контейнер по ID, даже при неверном порте', async () => {
   const { checkContainer } = await import('../../scripts/checks/image-smoke.mjs');
   const id = 'a'.repeat(64);

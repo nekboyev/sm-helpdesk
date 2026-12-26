@@ -4,7 +4,8 @@ export const WEBHOOKS = '/agent/settings/webhooks';
 export const VIEWS = ['all', 'enabled', 'disabled', 'failing', 'rules'] as const;
 export const TABS = ['log', 'settings', 'security'] as const;
 export const FILTERS = ['all', 'queued', 'failed', 'sent'] as const;
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Строгость как у z.uuid() модуля hdw. Без zod: файл загружает и форма в браузере. */
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export function fromParams(params: Record<string, unknown>) {
   return {

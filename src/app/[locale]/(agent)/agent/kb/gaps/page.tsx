@@ -1,6 +1,7 @@
 import { localizedTitle } from '@/i18n/page-metadata';
 import { SearchField } from '@/ui/components/SearchField';
 import { listQuery } from '@/lib/list-search';
+import { uuidParam } from '@/lib/search-params';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getDates } from '@/i18n/dates';
 import { Link } from '@/i18n/navigation';
@@ -28,7 +29,6 @@ export const generateMetadata = localizedTitle('agent.kb.gaps.title');
 // Права, данные и журнал проверяет модуль hdk. Кеша нет: страница читает базу на каждый запрос. Темы из заголовков
 // обращений (источники ticket и ai_handoff) и фильтр по ним есть только у того, кто ведёт обращения (решение 0234).
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DONE = ['closed', 'open'];
 const ERRORS = ['forbidden', 'not_found', 'invalid_input', 'conflict'];
 
@@ -54,7 +54,7 @@ export default async function KbGapsPage({ searchParams }: { searchParams: Promi
   }
 
   const source = (sources as readonly string[]).includes(query.source ?? '') ? (query.source as GapSource) : undefined;
-  const moduleId = query.module && UUID.test(query.module) ? query.module : undefined;
+  const moduleId = uuidParam(query.module);
   const period = (GAP_PERIODS as readonly number[]).includes(Number(query.period)) ? (Number(query.period) as GapPeriod) : 30;
   const status = (GAP_STATUSES as readonly string[]).includes(query.status ?? '') ? (query.status as GapStatus) : 'open';
   const [rows, modules] = await Promise.all([

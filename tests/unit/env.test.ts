@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { clientIpHeaderOf, EnvError, parseAiEnv, parseEnv, parseSearchWriteEnv } from '@/env';
+import { formatLine } from '@/lib/log';
 import { missingInEnvExample } from '../../scripts/checks/env-example.mjs';
 
 const ok = {
@@ -162,6 +163,17 @@ const problems = (env: Record<string, string | undefined>) => {
     return (e as EnvError).problems;
   }
 };
+
+test('журнал называет неверные переменные: строка не похожа на адрес с паролем и не вырезается целиком', () => {
+  // Текст с видом "://...@" журнал вырезает как возможный пароль: дежурный видел бы "[вырезано]" вместо имени.
+  for (const env of [{}, { ...prod, DATABASE_URL_APP: 'postgres//hub_app:pw@db/hub' }, { ...prod, DATABASE_URL_AUTH: 'не адрес' }]) {
+    const found = problems(env);
+    expect(found.length).toBeGreaterThan(0);
+    const line = formatLine('error', 'worker.start_failed', { error: new EnvError(found) });
+    for (const { name } of found.slice(0, 5)) expect(line).toContain(name);
+    expect(line).not.toContain('pw@db');
+  }
+});
 
 test('короткий секрет сессий отклоняется, значение в сообщение не попадает', () => {
   const p = problems({ ...prod, BETTER_AUTH_SECRET: 'short-secret' });

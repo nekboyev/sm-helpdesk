@@ -16,6 +16,12 @@ set -euo pipefail
 : "${BACKUP_RECIPIENT:?задайте BACKUP_RECIPIENT: открытый ключ age получателя копий}"
 : "${BACKUP_REMOTE:?задайте BACKUP_REMOTE: место выгрузки в записи rclone}"
 HUB_DIR="${HUB_DIR:-/opt/smartup-hub}"
+# compose.prod.yaml требует HUB_IMAGE для любой команды, даже exec, а таймер systemd не читает профиль администратора:
+# образ берётся из записи текущего выпуска (deploy.sh).
+if [ -z "${HUB_IMAGE:-}" ] && [ -r "$HUB_DIR/releases/current" ]; then
+  HUB_IMAGE=$(awk 'NR == 1 { print $2 }' "$HUB_DIR/releases/current")
+fi
+export HUB_IMAGE="${HUB_IMAGE:-}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/smartup-hub}"
 # Копия меньше этого размера считается пустой: pg_basebackup не отдал данные.
 MIN_BYTES=1024

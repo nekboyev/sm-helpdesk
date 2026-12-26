@@ -3,11 +3,12 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import * as z from 'zod';
 import { env } from '@/env';
 import { LOCALES } from '@/i18n/locales';
+import { logEvent } from '@/lib/log';
 import { PALETTE_MAX, paletteKinds, paletteSearchable } from '@/lib/palette';
 import { searchFeatures } from '@/lib/search-features';
 import { consumeRateLimit, isSameOriginJson, rateKey, readLimited } from '@/modules/hdc/api';
 import { HUMAN_STAFF_ROLES, type StaffContext } from '@/modules/hdu/api';
-import { collectPalette } from './collect';
+import { collectPalette, type PaletteFailure } from './collect';
 import { paletteSources } from './sources';
 
 const input = z.strictObject({
@@ -59,11 +60,15 @@ export async function paletteResponse(ctx: StaffContext | null, request: Request
   try {
     const limit = await consumeRateLimit(rateKey('palette:user', ctx.actor.userId), { limit: 60, windowSec: 60 });
     if (!limit.allowed) return response(429, {}, limit.retryAfterSec);
-    const sources = paletteSources(ctx, query);
+    const sources = paletteSources(ctx, query).map(source => ({
+      ...source,
+      onFailure: (reason: PaletteFailure) => logEvent('warn', 'palette.source_failed', { kind: source.kind, reason }),
+    }));
     const groups = await collectPalette(sources, request.signal, !!query.page);
     for (const group of groups) if (group.next) group.next = signedCursor(ctx, query, group.next);
     return response(200, { groups });
-  } catch {
+  } catch (error) {
+    logEvent('error', 'palette.failed', { error: error instanceof Error ? error.name : 'unknown' });
     return response(503);
   }
 }

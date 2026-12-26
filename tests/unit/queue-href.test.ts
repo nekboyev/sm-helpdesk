@@ -155,6 +155,15 @@ test('сохранённый список открывается с тегом �
   expect(savedQueueHref(readQueueLocation({ queue: 'all', org: ORG, tag: TAG }), { queue: 'all' })).toBe('/agent/queues?queue=all');
 });
 
+test('идентификатор, который не пройдёт разбор очереди, отбрасывается из адреса и сохранённого списка', () => {
+  const bad = '11111111-1111-1111-1111-111111111111';
+  const read = readQueueLocation({ queue: 'new', tag: bad, org: bad, assignee: bad });
+  expect(read).toMatchObject({ tag: undefined, org: undefined, assignee: undefined });
+  expect(hasQueueFilters(read)).toBe(false);
+  expect(savedQueueHref(read, { queue: 'all', tag: bad, org: bad, assignee: bad })).toBe('/agent/queues?queue=all');
+  expect(readQueueLocation({ queue: 'new', tag: TAG, org: ORG, assignee: ORG })).toMatchObject({ tag: TAG, org: ORG, assignee: ORG });
+});
+
 test('поля сохранённого списка: очередь, сортировка, поиск, тег и весь отбор', () => {
   expect([...SAVED_QUERY_KEYS]).toEqual(['queue', 'sort', 'q', 'tag', 'priority', 'status', 'assignee', 'channel', 'org']);
 });

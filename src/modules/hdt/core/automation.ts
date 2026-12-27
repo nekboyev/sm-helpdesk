@@ -259,10 +259,13 @@ export async function ruleSetStatusTx(tx: Tx, ticket: LockedTicket, to: TicketSt
 
 /**
  * Сообщение дежурным о P1 (FR-SLA-07): одно на обращение, пока нет первого ответа. Обращение не P1, первый ответ дан
- * или сообщение уже уходило: менять нечего.
+ * или сообщение уже уходило: менять нечего. Дежурные не настроены: сообщает tellAdmins, модуль правил, по справочнику
+ * сотрудников; не ушло и администраторам: отказ no_recipients (решение 0682).
  */
-export async function ruleOncallP1Tx(tx: Tx, ticket: LockedTicket): Promise<RuleActionResult> {
-  return (await oncallP1Tx(tx, ticket.ticketId)) ? done(null, 'oncall') : unchanged();
+export async function ruleOncallP1Tx(tx: Tx, ticket: LockedTicket, tellAdmins: () => Promise<boolean>): Promise<RuleActionResult> {
+  const outcome = await oncallP1Tx(tx, ticket.ticketId, tellAdmins);
+  if (outcome === 'no_recipients') return refused(outcome);
+  return outcome === 'not_needed' ? unchanged() : done(null, outcome);
 }
 
 /** Руководители линии очереди, а если их нет, администраторы портала (аудит 06.12.2026, С5; решение 0282). */

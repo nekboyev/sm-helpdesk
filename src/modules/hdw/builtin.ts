@@ -54,6 +54,9 @@ export const BUILTIN_RULES = {
   },
 } as const satisfies Record<string, BuiltinRule>;
 
+/** Что стоит вместо названия правила p1_oncall в уведомлении администраторам, когда дежурные не настроены (решение 0682). */
+export const ONCALL_MISSING_NAME = 'P1: дежурные не настроены, им не сообщили';
+
 export type BuiltinCode = keyof typeof BUILTIN_RULES;
 export const BUILTIN_CODES = Object.keys(BUILTIN_RULES) as BuiltinCode[];
 

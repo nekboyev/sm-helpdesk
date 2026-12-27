@@ -21,6 +21,14 @@ export async function seedBuiltinRules(): Promise<void> {
   await pools.root.query(insert);
 }
 
+/**
+ * Адрес дежурных, как его задаёт администратор на экране "Уведомления и почта". Без адреса и чата сообщения дежурным
+ * нет: его получают администраторы портала (решение 0682).
+ */
+export async function seedOncallContacts(): Promise<void> {
+  await pools.root.query(`insert into hdc_settings (code, value) values ('notify.oncall_emails', '["duty@smartup24.com"]')`);
+}
+
 /** Разбор очереди событий правилами, как это делает фоновая задача automation.process сразу после действия. */
 export async function drainAutomation(now?: Date): Promise<{ processed: number; failed: number; applied: number }> {
   const run = newRuleRun(now ? { now: () => now } : {});

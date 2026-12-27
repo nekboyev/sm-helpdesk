@@ -4,6 +4,7 @@ import type { Tx } from '@/db/client';
 import { channelsForMany, emailAllowed, type NotificationKind, notifyTx, type PrefKind } from '@/modules/hdn/api/notifications';
 import { replyConfig } from '@/modules/hdn/api/inbound';
 import { type AiChannelAnswer, replyChannels } from '@/modules/hdc/api';
+import { oncallReachableTx } from '@/modules/hdn/api/oncall';
 import { enqueueTx, TELEGRAM_TEMPLATES } from '@/modules/hdn/api/outbox';
 import { organizationName, replyRoles } from '@/modules/hdu/api/recipients';
 import { SERVICE_ORG_ID } from '@/modules/hdu/pref';
@@ -494,10 +495,13 @@ export async function notifyTicketTx(tx: Tx, e: TicketNotice): Promise<void> {
  * Сообщение дежурным о P1 (FR-SLA-07, решение 8): одно на обращение, пока нет первого ответа. Письмо списку дежурных
  * и сообщение в служебный чат ставятся строками очереди; адреса, бот и чат берутся из настроек при отправке.
  * Вызывает его действие предустановленного правила "P1: сообщение дежурным" из транзакции системы (план M8,
- * задача 10): отметку oncall_notified_on ставит оно же. Возвращает, ушло ли сообщение: ложь значит, что обращение
- * не P1, первый ответ уже дан или сообщение по этому обращению уже уходило.
+ * задача 10): отметку oncall_notified_on ставит оно же.
+ *
+ * У дежурных нет ни адреса, ни чата: сообщает fallback (администраторам портала, решение 0682). Отметка значит "о P1
+ * кому-то сообщили": не ушло никому, отметки нет. Возвращает, кто получил сообщение. not_needed: обращение не P1,
+ * первый ответ уже дан или сообщение по этому обращению уже уходило.
  */
-export async function oncallP1Tx(tx: Tx, ticketId: string): Promise<boolean> {
+export async function oncallP1Tx(tx: Tx, ticketId: string, fallback: () => Promise<boolean>): Promise<'oncall' | 'admin' | 'not_needed' | 'no_recipients'> {
   const t = (
     await tx
       .select({
@@ -515,12 +519,15 @@ export async function oncallP1Tx(tx: Tx, ticketId: string): Promise<boolean> {
   )[0];
   // Решённое, закрытое и дубль дежурных не будят, даже если первого ответа не было (закрыто как спам; HDT2, Б26).
   // "Неопознанные": чьё обращение, ещё не известно, дежурных будит привязка к организации (HDT2, Б14, часть 2).
-  if (!t || t.orgId === SERVICE_ORG_ID || t.priority !== 'p1' || t.firstRespondedOn || t.oncallNotifiedOn || t.mergedIntoId || t.status === 'resolved' || t.status === 'closed') return false;
+  if (!t || t.orgId === SERVICE_ORG_ID || t.priority !== 'p1' || t.firstRespondedOn || t.oncallNotifiedOn || t.mergedIntoId || t.status === 'resolved' || t.status === 'closed') return 'not_needed';
+  const reachable = await oncallReachableTx(tx);
+  if (!reachable && !(await fallback())) return 'no_recipients';
   await tx.update(tickets).set({ oncallNotifiedOn: sql`now()` }).where(eq(tickets.ticketId, ticketId));
+  if (!reachable) return 'admin';
   // Без темы обращения: это текст клиента, письмо и сообщение дежурным его не показывают, хранить незачем (решение 0041;
   // разбор модуля hdt, план MR1, пункт Ж).
   const payload = { template: 'oncall_p1' as const, number: t.number, url: `/agent/tickets/SUP-${t.number}`, orgName: (await organizationName(t.orgId)) ?? '' };
   for (const channel of ['email', 'telegram'] as const)
     await enqueueTx(tx, { channel, recipient: { kind: 'oncall' }, template: 'oncall_p1', payload, ticketId, locale: 'ru' });
-  return true;
+  return 'oncall';
 }

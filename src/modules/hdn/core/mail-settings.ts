@@ -1,6 +1,7 @@
 import 'server-only';
 import * as z from 'zod';
-import { readSetting } from '@/modules/hdc/api';
+import type { Tx } from '@/db/client';
+import { readSetting, readSettingTx } from '@/modules/hdc/api';
 
 // Модуль hdn, слой core: настройки почты, которые администратор меняет в портале (решения 8, 23, 24 вехи M4).
 // Значения лежат в hdc_settings, экран настроек появится в задаче 12. Нет значения: пусто.
@@ -27,10 +28,12 @@ export async function shownSupportAddress(): Promise<string | null> {
   return (await supportAddresses()).find((item) => item.shown)?.address ?? null;
 }
 
-async function emailsOf(code: string): Promise<string[]> {
-  const parsed = emailList.safeParse(await readSetting(code));
+function emailsOf(value: unknown): string[] {
+  const parsed = emailList.safeParse(value);
   return parsed.success ? parsed.data : [];
 }
 
-export const oncallEmails = (): Promise<string[]> => emailsOf(ONCALL_EMAILS_SETTING);
-export const adminWatchEmails = (): Promise<string[]> => emailsOf(ADMIN_WATCH_EMAILS_SETTING);
+export const oncallEmails = async (): Promise<string[]> => emailsOf(await readSetting(ONCALL_EMAILS_SETTING));
+/** То же в транзакции системы: без вложенной транзакции под блокировкой обращения. */
+export const oncallEmailsTx = async (tx: Tx): Promise<string[]> => emailsOf(await readSettingTx(tx, ONCALL_EMAILS_SETTING));
+export const adminWatchEmails = async (): Promise<string[]> => emailsOf(await readSetting(ADMIN_WATCH_EMAILS_SETTING));

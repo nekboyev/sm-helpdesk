@@ -5,6 +5,7 @@ import { withTicketsPeople } from '@/modules/hdt/api/notice-identity';
 import { cleanupRuleRuns, handleRuleEvent, newRuleRun, runNoActivityRules, setWebhookDeliverer } from '@/modules/hdw/api/engine';
 import { deleteRule, dryRunRule, moveRule, saveRule, setRuleEnabled } from '@/modules/hdw/api/rules';
 import { clientCtx, staffCtx, staffWithRole } from './helpers/auth';
+import { seedOncallContacts } from './helpers/automation';
 import { asActor, pools } from './helpers/db';
 import { readStaffAway, setStaffAway } from '@/modules/hdu/api/staff-away';
 import { TIME_ZONE } from '@/i18n/locales';
@@ -255,7 +256,18 @@ test('отметку "автоматический" ставит только с
   await expect(insert(f.l1.actor, 'staff', f.l1.userId)).rejects.toThrow(/hdt_ticket_messages_c4/);
 });
 
+test('уведомление правила дежурным, когда дежурные не настроены: отказ "нет получателей", строк очереди нет (решение 0682)', async () => {
+  const t = f.tickets.aOrg;
+  const ruleId = await rule({ actions: [{ action: 'notify', target: { kind: 'oncall' } }, { action: 'add_note', text: 'Проверьте' }] });
+  await fire(t);
+  expect((await pools.root.query(`select 1 from hdn_outbox where template = 'oncall_rule'`)).rowCount).toBe(0);
+  const [run] = await runs(ruleId);
+  expect(run?.result).toBe('partial');
+  expect(run?.actions_done[0]).toEqual({ action: 'notify', ok: false, detail: 'no_recipients' });
+});
+
 test('уведомление правила: сотруднику и роли в портале и письмом, дежурным без темы обращения', async () => {
+  await seedOncallContacts();
   const t = f.tickets.aOrg;
   const ruleId = await rule({
     name: 'Сообщить о срочном',

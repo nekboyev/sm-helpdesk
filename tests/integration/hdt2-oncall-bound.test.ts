@@ -3,7 +3,7 @@ import { bindTicket, setPriority } from '@/modules/hdt/api';
 import { ensureServiceOrg, SERVICE_ORG_ID } from '@/modules/hdu/api/guests';
 import { saveRule, setRuleEnabled } from '@/modules/hdw/api/rules';
 import { staffCtx } from './helpers/auth';
-import { drainAutomation, seedBuiltinRules } from './helpers/automation';
+import { drainAutomation, seedBuiltinRules, seedOncallContacts } from './helpers/automation';
 import { pools } from './helpers/db';
 import { type Fixture, seedTwoOrgs } from './isolation/fixture';
 
@@ -13,6 +13,7 @@ let f: Fixture;
 beforeEach(async () => {
   f = await seedTwoOrgs();
   await seedBuiltinRules();
+  await seedOncallContacts();
   await ensureServiceOrg();
 });
 const oncall = (ticketId: string) => pools.root.query(`select channel, payload from hdn_outbox where ticket_id = $1 and template = 'oncall_p1' order by channel`, [ticketId]).then((r) => r.rows);

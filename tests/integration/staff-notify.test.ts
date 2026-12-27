@@ -7,7 +7,7 @@ import { saveHolidays } from '@/modules/hdr/api';
 import { createTicket, getAgentTicket, postStaffMessage, setPriority, setStatus, ticketsMinute } from '@/modules/hdt/api';
 import { addWorkingDays, TASHKENT_DEFAULT } from '@/modules/hdt/sla';
 import { clientCtx, staffCtx } from './helpers/auth';
-import { drainAutomation, seedBuiltinRules } from './helpers/automation';
+import { drainAutomation, seedBuiltinRules, seedOncallContacts } from './helpers/automation';
 import { captureQueries } from './helpers/bulk';
 import { asActor, pools } from './helpers/db';
 import { type Fixture, seedTwoOrgs } from './isolation/fixture';
@@ -176,6 +176,7 @@ test('1 декабря без праздников следующего года
 });
 
 test('новое обращение P1: письмо дежурным и сообщение в чат один раз', async () => {
+  await seedOncallContacts();
   const { number } = await createTicket(await clientCtx(f.aUser), { description: 'Склад стоит', type: 'bug', impact: 'blocker', locale: 'ru' });
   const ticketId = (await pools.root.query(`select ticket_id from hdt_tickets where number = $1`, [number])).rows[0].ticket_id as string;
   await drainAutomation();
@@ -197,6 +198,7 @@ test('новое обращение P1: письмо дежурным и соо�
 });
 
 test('P1 поднят после первого ответа: сообщения нет', async () => {
+  await seedOncallContacts();
   const t = f.tickets.aOrg;
   await postStaffMessage(staffCtx(f.l1), { number: t.number, body: 'Смотрим', internal: false, seenVersion: await versionOf(t.number) });
   await setPriority(staffCtx(f.l1), { number: t.number, priority: 'p1', reason: 'Стоит склад' });

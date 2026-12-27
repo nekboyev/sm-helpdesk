@@ -8014,7 +8014,7 @@
         "set_status": "holat {from} > {to}",
         "webhook": "vebhuk çaqirildi",
         "unchanged": "õzgarişsiz",
-        "notify_oncall_p1": "navbatçilarga P1 haqida xabar yuborildi",
+        "notify_oncall_p1": "{to, select, admin {navbatçilar sozlanmagan, P1 haqida administratorlarga xabar berildi} other {navbatçilarga P1 haqida xabar yuborildi}}",
         "notify_sla_breach": "ijroçi va liniya rahbarlariga muddat õtgani haqida bildirişnoma yuborildi",
         "notify_csat_low": "Customer Care ga {to} baho haqida bildirişnoma yuborildi",
         "link_known_problem": "{to} ma'lum muammoga boğlandi",

@@ -4,7 +4,7 @@ import { createTicket, rateTicket } from '@/modules/hdt/api';
 import { handleRuleEvent, newRuleRun, setWebhookDeliverer } from '@/modules/hdw/api/engine';
 import { saveRule, setRuleEnabled } from '@/modules/hdw/api/rules';
 import { clientCtx, staffCtx } from './helpers/auth';
-import { seedBuiltinRules } from './helpers/automation';
+import { seedBuiltinRules, seedOncallContacts } from './helpers/automation';
 import { pools } from './helpers/db';
 import { type Fixture, seedTwoOrgs, type TicketRef } from './isolation/fixture';
 
@@ -47,6 +47,7 @@ beforeEach(async () => {
   f = await seedTwoOrgs();
   admin = staffCtx(f.adminStaff);
   await seedBuiltinRules();
+  await seedOncallContacts();
   setWebhookDeliverer(null);
   fail.orgName = 0;
   fail.leads = 0;

@@ -1,12 +1,14 @@
 import 'server-only';
 import { eq } from 'drizzle-orm';
 import * as z from 'zod';
+import type { Tx } from '@/db/client';
 import { type StaffActor, type SystemActor, withActor } from '@/db/with-actor';
 import { getEnv } from '@/env';
-import { readSetting, writeAudit } from '@/modules/hdc/api';
+import { readSettingTx, writeAudit } from '@/modules/hdc/api';
 import { getSecretBox } from '@/security/secret-box';
 import { channelSecrets } from '../schema';
 import { createTelegramBot } from '../telegram';
+import { oncallEmailsTx } from './mail-settings';
 import type { OncallSender } from './outbox';
 
 // Модуль hdn, слой core: сообщения дежурным о P1 в служебный чат Telegram (FR-SLA-07, решение 8 вехи M4).
@@ -26,17 +28,19 @@ export const ONCALL_CHAT = z.string().trim().regex(/^(?:-?\d{1,20}|@[A-Za-z0-9_]
 export const BOT_TOKEN = z.string().trim().regex(/^\d{3,20}:[A-Za-z0-9_-]{10,200}$/);
 
 /** Бот и чат дежурных в момент отправки. null: чат не задан или у выбранного бота нет токена. */
-export async function oncallTelegram(): Promise<{ token: string; chatId: string } | null> {
+export const oncallTelegram = (): Promise<{ token: string; chatId: string } | null> => withActor(SYSTEM, oncallTelegramTx);
+
+async function oncallTelegramTx(tx: Tx): Promise<{ token: string; chatId: string } | null> {
   // Слой базы разбирает строку JSON ещё раз: номер чата из одних цифр приходит числом.
-  const raw = await readSetting(ONCALL_CHAT_SETTING);
+  const raw = await readSettingTx(tx, ONCALL_CHAT_SETTING);
   const chat = ONCALL_CHAT.safeParse(typeof raw === 'number' && Number.isSafeInteger(raw) ? String(raw) : raw);
   if (!chat.success) return null;
-  const bot = (await readSetting(ONCALL_BOT_SETTING)) === 'own' ? 'own' : 'main';
+  const bot = (await readSettingTx(tx, ONCALL_BOT_SETTING)) === 'own' ? 'own' : 'main';
   if (bot === 'main') {
     const token = getEnv().TELEGRAM_BOT_TOKEN;
     return token ? { token, chatId: chat.data } : null;
   }
-  const row = await withActor(SYSTEM, (tx) => tx.select({ sealed: channelSecrets.sealed }).from(channelSecrets).where(eq(channelSecrets.code, SECRET_CODE)).limit(1));
+  const row = await tx.select({ sealed: channelSecrets.sealed }).from(channelSecrets).where(eq(channelSecrets.code, SECRET_CODE)).limit(1);
   if (!row[0]) return null;
   try {
     return { token: getSecretBox().open(row[0].sealed, SECRET_CONTEXT), chatId: chat.data };
@@ -45,6 +49,15 @@ export async function oncallTelegram(): Promise<{ token: string; chatId: string 
     console.error('Бот дежурных: токен не расшифровывается, задайте его заново в настройках');
     return null;
   }
+}
+
+/**
+ * Есть ли у дежурных хотя бы один рабочий способ связи: адрес или чат с ботом (решение 0682). Только в транзакции
+ * системы: настройки и секрет бота другим не видны. Нет ни одного: отправка молча пропустила бы сообщение дежурным,
+ * поэтому тот, кто его ставит, проверяет это заранее.
+ */
+export async function oncallReachableTx(tx: Tx): Promise<boolean> {
+  return (await oncallEmailsTx(tx)).length > 0 || (await oncallTelegramTx(tx)) !== null;
 }
 
 /**

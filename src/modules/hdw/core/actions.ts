@@ -2,6 +2,7 @@ import 'server-only';
 import type { Tx } from '@/db/client';
 import { logEvent } from '@/lib/log';
 import { notifyTx } from '@/modules/hdn/api/notifications';
+import { oncallReachableTx } from '@/modules/hdn/api/oncall';
 import { enqueueTx } from '@/modules/hdn/api/outbox';
 import type { TemplateValueMap } from '@/lib/templates';
 import { renderTemplate, type ReplyTemplate, type Tag, tagsByIdTx, templatesByIdTx } from '@/modules/hdr/api';
@@ -30,6 +31,7 @@ import { ruleLinkProblemTx } from '@/modules/hdp/api/links';
 import { requestCodeAnalysisBySystemTx } from '@/modules/hda/api/code-analysis';
 import type { StaffMember } from '@/modules/hdu/api/automation';
 import type { TicketSnapshot } from '../evaluate';
+import { ONCALL_MISSING_NAME } from '../builtin';
 import { isHdwError } from '../error';
 import { BUILTIN_ACTIONS, CSAT_LOW_ROLE, LINE_ROLES, type RuleEventKind } from '../pref';
 import type { RuleAction } from '../rule-schema';
@@ -171,8 +173,10 @@ async function run(c: ActionContext, tx: Tx, action: RuleAction): Promise<RuleAc
       return outcome === 'pending' || outcome === 'cooldown' ? { ok: true, unchanged: true } : { ok: true };
     }
     // Действия предустановленных правил (FR-AUTO-12): прежние встроенные уведомления модуля обращений.
+    // Дежурные не настроены: о P1 узнают администраторы портала, как о нарушении срока на линии без руководителя
+    // (решения 0282 и 0682). Вместо названия правила уведомление говорит, что дежурные сообщения не получили.
     case 'notify_oncall_p1':
-      return ruleOncallP1Tx(tx, ticket);
+      return ruleOncallP1Tx(tx, ticket, async () => (await notify({ ...c, rule: { ...c.rule, name: ONCALL_MISSING_NAME } }, tx, { kind: 'role', role: 'admin' })).ok);
     case 'notify_sla_breach': {
       // Какой срок нарушен, говорит событие sla_breached. Другое событие срока не несёт: уведомлять не о чем.
       const deadline = c.eventPayload?.deadline;
@@ -205,6 +209,7 @@ async function notify(c: ActionContext, tx: Tx, target: Extract<RuleAction, { ac
   const { ticket, snapshot, rule } = c;
   const url = `/agent/tickets/SUP-${ticket.number}`;
   if (target.kind === 'oncall') {
+    if (!(await oncallReachableTx(tx))) return { ok: false, detail: 'no_recipients' };
     const payload = { template: 'oncall_rule' as const, rule: rule.name, number: ticket.number, url };
     for (const channel of ['email', 'telegram'] as const) await enqueueTx(tx, { channel, recipient: { kind: 'oncall' }, template: 'oncall_rule', payload, ticketId: ticket.ticketId, locale: 'ru' });
     return { ok: true, to: 'oncall' };

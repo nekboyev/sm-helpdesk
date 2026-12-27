@@ -8014,7 +8014,7 @@
         "set_status": "status {from} > {to}",
         "webhook": "webhook called",
         "unchanged": "no changes",
-        "notify_oncall_p1": "P1 message sent to on-call",
+        "notify_oncall_p1": "{to, select, admin {on-call is not set up, administrators were told about the P1} other {P1 message sent to on-call}}",
         "notify_sla_breach": "missed deadline notification sent to the assignee and line leads",
         "notify_csat_low": "rating {to} notification sent to Customer Care",
         "link_known_problem": "linked to known problem {to}",

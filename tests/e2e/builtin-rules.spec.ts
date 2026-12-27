@@ -24,6 +24,9 @@ const restoreP1 = () =>
   ]);
 test.beforeAll(restoreP1);
 test.afterEach(restoreP1);
+// Без адреса и чата сообщение дежурным не ставится, его получают администраторы (решение 0682).
+test.beforeAll(() => dbRows(`insert into hdc_settings (code, value) values ('notify.oncall_emails', '["duty@example.test"]'::jsonb) on conflict (code) do nothing`));
+test.afterAll(() => dbRows(`delete from hdc_settings where code = 'notify.oncall_emails' and value = '["duty@example.test"]'::jsonb`));
 
 const main = (page: Page) => page.getByRole('main');
 const seriousAxe = async (page: Page) =>

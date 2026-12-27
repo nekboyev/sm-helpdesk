@@ -2,13 +2,14 @@ import { PgBoss } from 'pg-boss';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { processEvents } from '@/modules/hdc/api';
 import { MemoryJobQueue, setJobQueueForTests } from '@/modules/hdc/testing';
+import { saveOncallBotToken } from '@/modules/hdn/api/oncall';
 import { createTicket, getAgentTicket, postStaffMessage, rateTicket, replyToTicket, setPriority, ticketsMinute } from '@/modules/hdt/api';
 import { BUILTIN_RULES, type BuiltinCode } from '@/modules/hdw/api';
 import { handleRuleEvent, newRuleRun } from '@/modules/hdw/api/engine';
 import { deleteRule, dryRunRule, listRules, readRule, restoreBuiltinRule, saveRule, setRuleEnabled } from '@/modules/hdw/api/rules';
 import { startWorker } from '@/worker/main';
 import { clientCtx, staffCtx } from './helpers/auth';
-import { drainAutomation, seedBuiltinRules } from './helpers/automation';
+import { drainAutomation, seedBuiltinRules, seedOncallContacts } from './helpers/automation';
 import { appUrl, asActor, pools } from './helpers/db';
 import { type Fixture, seedTwoOrgs } from './isolation/fixture';
 
@@ -28,6 +29,7 @@ beforeEach(async () => {
   admin = staffCtx(f.adminStaff);
   // Общая очистка перед тестом убирает строки миграции: правила возвращаются той же командой, что в миграции 0067.
   await seedBuiltinRules();
+  await seedOncallContacts();
 });
 afterEach(() => setJobQueueForTests(null));
 
@@ -107,6 +109,85 @@ test('P1 от клиента: сообщение ставит система п�
   ]);
   // Обращение не P1: правило не срабатывает вовсе.
   expect(await runsOf('p1_oncall', f.tickets.aOrg.ticketId)).toEqual([]);
+});
+
+test('дежурные не настроены: о P1 один раз узнают администраторы, уведомление и журнал говорят, что дежурным не сообщили (решение 0682)', async () => {
+  await pools.root.query(`delete from hdc_settings where code = 'notify.oncall_emails'`);
+  const t = await p1(f.aUser);
+  // applied: по нему фоновый процесс сразу будит отправку письма, не дожидаясь минутной задачи.
+  expect(await drainAutomation()).toMatchObject({ applied: 1, failed: 0 });
+  // Строк очереди дежурным нет: отправка молча пропустила бы их.
+  expect(await outbox(t.ticketId, 'oncall_p1')).toEqual([]);
+  const told = [{ action: 'notify_oncall_p1', ok: true, from: null, to: 'admin' }];
+  expect(await runsOf('p1_oncall', t.ticketId)).toEqual([{ result: 'applied', actions_done: told }]);
+  expect((await auditOf(t.ticketId)).filter((row) => row.action === 'rule.applied').map((row) => row.diff.actions)).toEqual([told]);
+  // Администраторам в портале и письмом, остальным сотрудникам ничего.
+  expect((await notices(f.adminStaff.userId, 'rule', t.ticketId)).map((n) => n.payload)).toMatchObject([{ number: t.number, rule: 'P1: дежурные не настроены, им не сообщили' }]);
+  expect((await outbox(t.ticketId, 'staff_rule')).map((m) => [m.recipient_user_id, m.payload.rule])).toEqual([[f.adminStaff.userId, 'P1: дежурные не настроены, им не сообщили']]);
+  expect(await notices(f.l1.userId, 'rule', t.ticketId)).toEqual([]);
+  // Приоритет опустили и снова подняли: второго уведомления нет, как и у сообщения дежурным.
+  await setPriority(staffCtx(f.l1), { number: t.number, priority: 'p2', reason: 'Проверка' });
+  await setPriority(staffCtx(f.l1), { number: t.number, priority: 'p1', reason: 'Стоит склад' });
+  await drainAutomation();
+  expect(await notices(f.adminStaff.userId, 'rule', t.ticketId)).toHaveLength(1);
+  // Адрес задали: новое обращение P1 идёт дежурным, а не администраторам.
+  await seedOncallContacts();
+  const next = await p1(f.bAdmin);
+  await drainAutomation();
+  expect(await outbox(next.ticketId, 'oncall_p1')).toHaveLength(2);
+  expect(await notices(f.adminStaff.userId, 'rule', next.ticketId)).toEqual([]);
+});
+
+test('дежурные не настроены, правило выше подняло новое обращение до P1: два события, уведомление администраторам одно', async () => {
+  await pools.root.query(`delete from hdc_settings where code = 'notify.oncall_emails'`);
+  const raise = await saveRule(admin, { name: 'Поднять до P1', event: 'ticket_created', conditions: { match: 'all', items: [] }, actions: [{ action: 'set_priority', priority: 'p1' }] });
+  await setRuleEnabled(admin, { ruleId: raise.ruleId, enabled: true });
+  await pools.root.query(`update hdw_rules set order_no = 0 where rule_id = $1`, [raise.ruleId]);
+  const { number } = await createTicket(await clientCtx(f.aUser), { description: 'Не печатает', type: 'bug', impact: 'minor', locale: 'ru' });
+  const ticketId = await ticketIdOf(number);
+  await drainAutomation();
+  expect(await runsOf('p1_oncall', ticketId)).toMatchObject([{ actions_done: [{ to: 'admin' }] }, { actions_done: [{ unchanged: true }] }]);
+  expect(await notices(f.adminStaff.userId, 'rule', ticketId)).toHaveLength(1);
+});
+
+test('нет ни дежурных, ни администраторов: отказ и нет отметки; после настройки дежурные получают сообщение', async () => {
+  await pools.root.query(`delete from hdc_settings where code = 'notify.oncall_emails'`);
+  await pools.root.query(`update hdu_staff set state = 'passive' where role = 'admin'`);
+  const notifiedOn = async (ticketId: string) => (await pools.root.query(`select oncall_notified_on from hdt_tickets where ticket_id = $1`, [ticketId])).rows[0].oncall_notified_on;
+  const t = await p1(f.aUser);
+  await drainAutomation();
+  expect(await runsOf('p1_oncall', t.ticketId)).toEqual([{ result: 'failed', actions_done: [{ action: 'notify_oncall_p1', ok: false, detail: 'no_recipients' }] }]);
+  expect(await notifiedOn(t.ticketId)).toBeNull();
+  await seedOncallContacts();
+  await setPriority(staffCtx(f.l1), { number: t.number, priority: 'p2', reason: 'Проверка' });
+  await setPriority(staffCtx(f.l1), { number: t.number, priority: 'p1', reason: 'Стоит склад' });
+  await drainAutomation();
+  expect(await outbox(t.ticketId, 'oncall_p1')).toHaveLength(2);
+  expect(await notifiedOn(t.ticketId)).not.toBeNull();
+});
+
+test('чат дежурных задан, а у отдельного бота нет токена: сообщают администраторам; с токеном одного чата достаточно', async () => {
+  await pools.root.query(`delete from hdc_settings where code = 'notify.oncall_emails'`);
+  await pools.root.query(`insert into hdc_settings (code, value) values ('notify.oncall_chat_id', '"-1001234567890"'), ('notify.oncall_bot', '"own"')`);
+  const first = await p1(f.aUser);
+  await drainAutomation();
+  expect(await outbox(first.ticketId, 'oncall_p1')).toEqual([]);
+  expect((await runsOf('p1_oncall', first.ticketId)).map((run) => run.actions_done[0].to)).toEqual(['admin']);
+  await saveOncallBotToken(f.adminStaff.actor, '123456:own-oncall-bot-token');
+  const second = await p1(f.bAdmin);
+  await drainAutomation();
+  expect(await outbox(second.ticketId, 'oncall_p1')).toHaveLength(2);
+  expect(await notices(f.adminStaff.userId, 'rule', second.ticketId)).toEqual([]);
+});
+
+test('дежурные не настроены, первый ответ по P1 уже дан: администраторам сообщать не о чем', async () => {
+  await pools.root.query(`delete from hdc_settings where code = 'notify.oncall_emails'`);
+  const t = f.tickets.aOrg;
+  await postStaffMessage(staffCtx(f.l1), { number: t.number, body: 'Смотрим', internal: false, seenVersion: await versionOf(t.number) });
+  await setPriority(staffCtx(f.l1), { number: t.number, priority: 'p1', reason: 'Стоит склад' });
+  await drainAutomation();
+  expect(await notices(f.adminStaff.userId, 'rule', t.ticketId)).toEqual([]);
+  expect(await runsOf('p1_oncall', t.ticketId)).toEqual([{ result: 'applied', actions_done: [{ action: 'notify_oncall_p1', ok: true, unchanged: true }] }]);
 });
 
 test('выключенное предустановленное правило ничего не отправляет: ни дежурным, ни руководителю линии', async () => {
